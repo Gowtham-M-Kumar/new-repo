@@ -51,6 +51,34 @@
                 </a>
             </div>
 
+            
+            <!-- Master Data -->
+            <div class="menu-title">Master Data</div>
+
+            <div class="menu-item has-sub">
+                <a class="submenu-toggle">
+                    <i class="bi bi-grid-fill"></i>
+                    <span class="text">Categories</span>
+                    <i class="bi bi-chevron-down caret"></i>
+                </a>
+                <div class="submenu">
+                    <a href="{% url 'akgt:category_add' %}">Add Category</a>
+                    <a href="{% url 'akgt:category_list' %}">Category List</a>
+                </div>
+            </div>
+
+            <div class="menu-item has-sub">
+                <a class="submenu-toggle">
+                    <i class="bi bi-grid-fill"></i>
+                    <span class="text">Companies</span>
+                    <i class="bi bi-chevron-down caret"></i>
+                </a>
+                <div class="submenu">
+                    <a href="{% url 'akgt:company_add' %}">Add Company</a>
+                    <a href="{% url 'akgt:company_list' %}">Company List</a>
+                </div>
+            </div>
+
 
             <!-- Logout -->
             <div class="menu-title">Account</div>

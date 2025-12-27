@@ -1,0 +1,43 @@
+{% extends "akgt/base.html" %}
+{% load static %}
+
+{% block title %}Add Company{% endblock %}
+{% block breadcrumb %}Add Company{% endblock %}
+
+{% block content %}
+
+<div class="card shadow-sm p-4" style="max-width:700px;margin:auto;">
+    <h4 class="fw-bold mb-4">Add Company</h4>
+
+    <form method="POST">
+        {% csrf_token %}
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Company Name *</label>
+            <input type="text" name="name"
+                   class="form-control {% if errors.name %}is-invalid{% endif %}"
+                   value="{{ form.name|default:'' }}"
+                   placeholder="e.g. Samsung">
+            {% if errors.name %}
+            <div class="invalid-feedback">{{ errors.name }}</div>
+            {% endif %}
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Country</label>
+            <input type="text" name="country" class="form-control"
+                   value="{{ form.country|default:'' }}" placeholder="Optional">
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-semibold">Website</label>
+            <input type="url" name="website" class="form-control"
+                   value="{{ form.website|default:'' }}" placeholder="https://example.com">
+        </div>
+
+        <div class="d-flex justify-content-end">
+            <button class="btn btn-primary px-4">Save Company</button>
+        </div>
+    </form>
+</div>
+
+{% endblock %}

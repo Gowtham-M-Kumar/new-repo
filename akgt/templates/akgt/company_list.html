@@ -1,0 +1,75 @@
+{% extends "akgt/base.html" %}
+{% load static %}
+
+{% block title %}Companies{% endblock %}
+{% block breadcrumb %}Companies{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+{% endblock %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="fw-bold">Companies</h4>
+    <a href="{% url 'akgt:company_add' %}" class="btn btn-primary">
+        <i class="bi bi-plus"></i> Add Company
+    </a>
+</div>
+
+<div class="card shadow-sm p-3">
+    <table id="companyTable" class="table table-striped table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Country</th>
+                <th>Website</th>
+                <th style="width:150px;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in companies %}
+            <tr>
+                <td>{{ c.name }}</td>
+                <td>{{ c.country|default:"-" }}</td>
+                <td>
+                    {% if c.website %}
+                        <a href="{{ c.website }}" target="_blank">{{ c.website }}</a>
+                    {% else %}
+                        -
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{% url 'akgt:company_view' c.id %}" class="btn btn-sm btn-outline-secondary">View</a>
+
+                    <a href="{% url 'akgt:company_delete' c.id %}"
+                       onclick="return confirm('Delete this company?');"
+                       class="btn btn-sm btn-outline-danger">Delete</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+
+<script>
+$(document).ready(function () {
+    $('#companyTable').DataTable({
+        pageLength: 10,
+        lengthChange: false,
+        ordering: true,
+        searching: true,
+        language: {
+            searchPlaceholder: "Search company...",
+            search: "",
+        }
+    });
+});
+</script>
+{% endblock %}
