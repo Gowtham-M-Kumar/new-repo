@@ -1,0 +1,12 @@
+<nav class="erp-topbar d-flex align-items-center justify-content-between px-4">
+
+    <div class="breadcrumb-area fw-semibold text-muted">
+        {% block breadcrumb %}{% endblock %}
+    </div>
+
+    <div class="user-area d-flex align-items-center gap-3">
+        <span class="fw-semibold">{{ request.user.username }}</span>
+        <a href="/logout/" class="btn btn-sm btn-outline-secondary">Logout</a>
+    </div>
+
+</nav>

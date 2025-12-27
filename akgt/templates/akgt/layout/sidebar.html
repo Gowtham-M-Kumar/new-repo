@@ -1,0 +1,72 @@
+<div id="sidebar" class="sidebar">
+
+    <!-- Logo + Toggle -->
+    <div class="sidebar-top">
+        <div class="brand">
+            <span class="brand-text">ERP</span>
+        </div>
+
+        <button id="sidebarToggle" class="toggle-btn">
+            <i class="bi bi-list"></i>
+        </button>
+    </div>
+
+    <!-- NAVIGATION -->
+    <nav class="menu">
+
+        <!-- Dashboard -->
+        <div class="menu-item" data-label="Dashboard">
+            <a href="{% url 'akgt:akgt-dashboard' %}">
+                <i class="bi bi-speedometer2"></i>
+                <span class="text">Dashboard</span>
+            </a>
+        </div>
+
+        <div class="menu-title">Master</div>
+
+        <!-- Categories -->
+        <div class="menu-item" data-label="Categories">
+            <a href="/akgt/categories/">
+                <i class="bi bi-grid-fill"></i>
+                <span class="text">Categories</span>
+            </a>
+        </div>
+
+        <!-- Products -->
+        <div class="menu-item has-children" data-label="Products">
+            <a>
+                <i class="bi bi-box-seam"></i>
+                <span class="text">Products</span>
+                <i class="bi bi-chevron-right caret"></i>
+            </a>
+
+            <div class="submenu">
+                <a href="#">Add Product</a>
+                <a href="#">Products List</a>
+            </div>
+        </div>
+
+        <!-- Vendors -->
+        <div class="menu-item" data-label="Vendors">
+            <a href="#">
+                <i class="bi bi-truck"></i>
+                <span class="text">Vendors</span>
+            </a>
+        </div>
+
+        <div class="menu-title">Theme</div>
+
+        <!-- Dark Mode -->
+        <div class="menu-item" data-label="Toggle Theme">
+            <a href="#" id="darkModeBtn">
+                <i class="bi bi-moon-stars"></i>
+                <span class="text">Dark Mode</span>
+            </a>
+        </div>
+
+    </nav>
+
+</div>
+
+<!-- Floating Hover Panel -->
+<div id="hoverPanel" class="hover-panel"></div>

@@ -1,0 +1,62 @@
+/* dashboard.css - card + metrics styling */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.metric-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 16px;
+  box-shadow: 0 6px 20px rgba(22, 27, 34, 0.04);
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.metric-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 18px 40px rgba(22, 27, 34, 0.06);
+}
+.metric-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.metric-title { font-size:13px; color:#666; font-weight:600; text-transform:uppercase; letter-spacing: .4px; }
+.metric-sub { font-size:12px; color:#9aa0a6; }
+.metric-value { font-size:22px; font-weight:700; margin-top:4px; color:#111; }
+
+/* Chart card */
+.chart-card { border-radius:12px; overflow:hidden; }
+
+/* Small cards on the left */
+.small-card {
+  background:#fff; border-radius:12px; padding:12px; flex:1;
+  box-shadow: 0 6px 20px rgba(22, 27, 34, 0.03);
+}
+.small-card-title { font-size:12px; color:#777; font-weight:600; }
+.small-card-value { font-size:18px; font-weight:700; margin-top:8px; }
+
+/* Dashboard grid layout */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 24px;
+}
+.dashboard-left { min-height: 500px; }
+.dashboard-right { }
+
+/* Quick actions */
+.quick-actions .btn { text-align:left; }
+
+/* Responsive */
+@media (max-width: 1000px) {
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .dashboard-right { order: 2; }
+  .dashboard-left { order: 1; }
+}
+
+.chart-card {
+  height: 350px;        /* FIXED HEIGHT for container */
+  position: relative;   /* needed for Chart.js absolute canvas */
+}
+
+.chart-card canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
