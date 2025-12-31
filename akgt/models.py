@@ -1,7 +1,11 @@
 # core/models.py
+from django.conf import settings
 from django.db import models
 from decimal import Decimal
 from django.utils import timezone
+
+from accounts.models import User
+import uuid
 
 
 # -------------------------
@@ -100,34 +104,50 @@ class Vendor(models.Model):
 # -------------------------
 # PRODUCT (SKU)
 # -------------------------
+# -------------------------
+# PRODUCT (SKU)
+# -------------------------
 class Product(models.Model):
     """
-    Product or SKU. This is the model-level definition (what the product is).
-    Inventory behaviour is controlled by `requires_unique_unit` (each physical piece tracked).
+    Product / SKU definition.
+    Stock & cost are handled via Purchase → InventoryUnit / PurchaseBatch.
     """
+
     name = models.CharField(max_length=250)
-    sku = models.CharField(max_length=100, unique=True, help_text="Human/ERP SKU/code")
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
-    company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True, related_name="products")
-
-    # GST/HSN (optional; UI will use category.default_gst_percent if left blank)
-    hsn_code = models.CharField(max_length=50, blank=True, null=True)
-    gst_percent = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True,
-                                      help_text="If empty, category default (or system default 18%) will be used")
-
-    # FINAL: behavior flag (not tied to IMEI specifically)
-    requires_unique_unit = models.BooleanField(
-        default=False,
-        help_text="If true: inventory is tracked per physical unit (IMEI/serial). If false: quantity/batch tracked."
+    sku = models.CharField(
+        max_length=100,
+        unique=True,
+        help_text="Internal SKU / product code"
     )
 
-    # Business fields
+    category = models.ForeignKey(
+        Category, on_delete=models.PROTECT, related_name="products"
+    )
+    company = models.ForeignKey(
+        Company, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="products"
+    )
+
+    # Tax
+    hsn_code = models.CharField(max_length=50, blank=True, null=True)
+    gst_percent = models.DecimalField(
+        max_digits=5, decimal_places=2,
+        null=True, blank=True,
+        help_text="Overrides category GST if set"
+    )
+
+    # Inventory behavior (core flag)
+    requires_unique_unit = models.BooleanField(
+        default=False,
+        help_text="Track each physical unit (IMEI / serial)"
+    )
+
+    # Business info
     warranty_months = models.PositiveIntegerField(default=0)
-    mrp = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
-    min_stock = models.PositiveIntegerField(default=0, help_text="Trigger low-stock alert when actual stock <= this")
+    mrp = models.TextField(blank=True, null=True)
+    min_stock = models.PositiveIntegerField(default=0)
     description = models.TextField(blank=True, null=True)
 
-    # Active & audit fields
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(auto_now=True)
@@ -142,13 +162,9 @@ class Product(models.Model):
     def __str__(self):
         return f"{self.name} ({self.sku})"
 
-    # Helper: get effective GST percent used in UI/business logic
     def get_effective_gst_percent(self):
         """
-        Return the gst percent to be used for this product:
-         - product.gst_percent if set
-         - else category.default_gst_percent
-         - else system default 18.00
+        Product GST → Category GST → Default 18%
         """
         if self.gst_percent is not None:
             return self.gst_percent
@@ -156,11 +172,119 @@ class Product(models.Model):
             return self.category.default_gst_percent
         return Decimal("18.00")
 
-    # NOTE:
-    # Stock/quantity methods (actual counts) are provided by InventoryUnit / PurchaseBatch models.
-    # Example (conceptual):
-    #   def stock_count(self):
-    #       return InventoryUnit.objects.filter(product=self, status='IN_STOCK').count()
-    # Keep such queries in services or manager methods to avoid heavy model methods in templates.
 
 
+
+# -------------------------
+# PURCHASE & ITEMS
+# -------------------------
+# -------------------------
+# PURCHASE
+# -------------------------
+class Purchase(models.Model):
+    GST_CHOICES = [
+        ("CGST_SGST", "CGST + SGST"),
+        ("IGST", "IGST"),
+        ("NO_GST", "No GST"),
+    ]
+
+    vendor = models.ForeignKey(Vendor, on_delete=models.SET_NULL, null=True, blank=True, related_name="purchases")
+    invoice_no = models.CharField(max_length=100, blank=True)
+    invoice_date = models.DateField(default=timezone.now)
+    gst_type = models.CharField(max_length=20, choices=GST_CHOICES, default="CGST_SGST")
+    is_opening = models.BooleanField(default=False)
+
+    subtotal = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    tax_total = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    grand_total = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-invoice_date", "-id"]
+
+    def __str__(self):
+        return f"Purchase #{self.id} - {self.invoice_no or self.created_at.date()}"
+
+
+# -------------------------
+# PURCHASE ITEM (line)
+# -------------------------
+class PurchaseItem(models.Model):
+    purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField(default=1)
+    unit_cost = models.DecimalField(max_digits=12, decimal_places=2)
+    gst_percent_used = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
+
+    cgst_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    sgst_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    igst_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+
+    line_total = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.product.name} (Purchase {self.purchase.id})"
+
+
+# -------------------------
+# INVENTORY UNIT (one physical unit)
+# -------------------------
+class InventoryUnit(models.Model):
+    STATUS_CHOICES = [
+        ("IN_STOCK", "In Stock"),
+        ("RESERVED", "Reserved"),
+        ("SOLD", "Sold"),
+        ("RETURNED", "Returned"),
+        ("DAMAGED", "Damaged"),
+        ("UNDER_SERVICE", "Under Service"),
+        ("RETURNED_TO_VENDOR", "Returned to Vendor"),
+    ]
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="inventory_units")
+    purchase_item = models.ForeignKey(PurchaseItem, on_delete=models.SET_NULL, null=True, blank=True, related_name="inventory_units")
+
+    unique_identifier = models.CharField(max_length=100, blank=True, null=True, help_text="IMEI / Serial Number")
+    cost_price = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    status = models.CharField(max_length=30, choices=STATUS_CHOICES, default="IN_STOCK")
+
+    reserved_by = models.CharField(max_length=100, blank=True)
+    reserved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["unique_identifier"]),
+            models.Index(fields=["status"]),
+        ]
+
+    def __str__(self):
+        return f"{self.product.name} - {self.unique_identifier or str(self.id)}"
+
+
+# -------------------------
+# PURCHASE PAYMENT
+# -------------------------
+class PurchasePayment(models.Model):
+    METHOD_CHOICES = [
+        ("cash", "Cash"),
+        ("bank", "Bank"),
+        ("upi", "UPI"),
+        ("other", "Other"),
+    ]
+
+    purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name="payments")
+    date = models.DateField(default=timezone.now)
+    method = models.CharField(max_length=20, choices=METHOD_CHOICES, default="cash")
+    amount = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
+    reference = models.CharField(max_length=200, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Payment #{self.id} - {self.amount}"

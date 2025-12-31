@@ -125,3 +125,8 @@ AUTH_USER_MODEL = 'accounts.User'
 
 LOGIN_URL = '/login/'
 LOGOUT_REDIRECT_URL = '/login/'
+
+
+# settings.py
+
+X_FRAME_OPTIONS = "SAMEORIGIN"

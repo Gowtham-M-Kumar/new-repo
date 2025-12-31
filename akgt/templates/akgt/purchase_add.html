@@ -1,0 +1,902 @@
+{% extends "akgt/base.html" %}
+{% load static %}
+{% now "Y-m-d" as today %}
+
+{% block title %}Add Purchase{% endblock %}
+{% block breadcrumb %}<a href="{% url 'akgt:purchase_list' %}" class="text-muted text-decoration-none">Purchases</a> / Add New{% endblock %}
+
+{% block styles %}
+<style>
+/* Compact styles kept similar to the RN Broilers reference */
+.page-wrapper { max-width: 1400px; margin: 0 auto; padding-bottom:140px; }
+.m-card { background:#fff; border-radius:16px; padding:20px; margin-bottom:18px; border:1px solid rgba(15,23,42,0.06); box-shadow:0 2px 6px rgba(15,23,42,0.06); }
+.m-card-header{ font-size:16px; font-weight:600; color:#111827; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+.m-card-header span.icon{ width:26px; height:26px; border-radius:999px; background:#eef2ff; color:#4f46e5; display:flex; align-items:center; justify-content:center; }
+.form-label{ font-size:13px; font-weight:600; color:#4b5563; margin-bottom:6px; }
+.form-control, .form-select { font-size:14px; }
+.table-sm th,.table-sm td{ font-size:13px; padding:8px; vertical-align:middle; }
+.add-row-btn { border: 1px dashed #d1d5db; background: transparent; color: #6b7280; padding: 8px 14px; border-radius: 8px; font-size: 13px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; }
+.action-buttons { position: fixed; bottom: 24px; right: 24px; z-index: 1000; display: flex; gap: 12px; }
+.action-buttons button { padding: 12px 20px; font-weight:600; border-radius:10px; }
+.autocomplete-results { position: absolute; top:100%; left:0; right:0; background:white; border:1px solid #e5e7eb; border-top:none; max-height:260px; overflow:auto; display:none; z-index:1200; box-shadow: 0 8px 24px rgba(2,6,23,0.08); }
+.autocomplete-results.show { display:block; }
+.autocomplete-item { padding:8px 12px; cursor:pointer; border-bottom:1px solid #f3f4f6; }
+.autocomplete-item:last-child { border-bottom:none; }
+.autocomplete-item.active, .autocomplete-item:hover { background:#eef2ff; color:#1f2937; }
+.imei-field { margin-bottom:6px; }
+.status-unpaid { color: #dc2626; font-weight:700; }
+.status-partial { color: #d97706; font-weight:700; }
+.status-paid { color: #059669; font-weight:700; }
+.small-muted { font-size:13px; color:#6b7280; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <button onclick="history.back()" class="btn btn-light border d-flex align-items-center gap-2">
+      <i class="bi bi-arrow-left"></i> Back
+    </button>
+    <h5 class="m-0">Add Purchase</h5>
+  </div>
+
+  {% if messages %}
+    {% for msg in messages %}
+      <div class="alert alert-{{ msg.tags }}">{{ msg }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form id="purchaseForm" method="POST" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    <!-- Vendor / Invoice / Opening -->
+    <div class="m-card">
+      <div class="m-card-header"><span class="icon"><i class="bi bi-truck"></i></span> Vendor & Invoice</div>
+
+      <div class="row g-3">
+        <div class="col-md-5">
+          <label class="form-label">Vendor</label>
+          <div class="d-flex gap-2">
+            <select id="vendorSelect" name="vendor" class="form-select">
+              <option value="">-- Select vendor (Optional) --</option>
+              {% for v in vendors %}
+                <option value="{{ v.id }}"
+                  {% if form_data_json %}
+                    {% if form_data_json.vendor == v.id|stringformat:"s" %}selected{% endif %}
+                  {% else %}
+                    {% if form_data.vendor == v.id|stringformat:"s" %}selected{% endif %}
+                  {% endif %}
+                >{{ v.name }}{% if v.company_name %} — {{ v.company_name }}{% endif %}</option>
+              {% endfor %}
+            </select>
+            <button type="button" class="btn btn-outline-primary" id="btnAddVendor" title="Add vendor"><i class="bi bi-plus"></i></button>
+          </div>
+          <div class="small-muted mt-1">Vendor optional for opening stock.</div>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label">Invoice Date</label>
+          <input type="date" id="dateInput" name="date" class="form-control"
+                 value="{{ today }}">
+        </div>
+
+        <div class="col-md-2">
+          <label class="form-label">Invoice No</label>
+          <input type="text" name="invoice_no" class="form-control"
+                 value="{{ form_data.invoice_no|default:'' }}" placeholder="Optional">
+        </div>
+
+        <div class="col-md-2 text-end">
+          <label class="form-label d-block">&nbsp;</label>
+          <div class="form-check form-switch mt-2">
+            <input class="form-check-input" type="checkbox" id="isOpening" name="is_opening" value="1"
+                   {% if form_data_json %}
+                     {% if form_data_json.is_opening %}checked{% endif %}
+                   {% else %}
+                     {% if form_data.is_opening %}checked{% endif %}
+                   {% endif %}
+            >
+            <label class="form-check-label" for="isOpening">Opening stock</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mt-3">
+        <div class="col-md-4">
+          <label class="form-label">GST Mode</label>
+          <select name="gst_type" id="gstType" class="form-select">
+            <option value="CGST_SGST" {% if form_data.gst_type == "CGST_SGST" or not form_data.gst_type %}selected{% endif %}>CGST + SGST (default)</option>
+            <option value="IGST" {% if form_data.gst_type == "IGST" %}selected{% endif %}>IGST</option>
+            <option value="NO_GST" {% if form_data.gst_type == "NO_GST" %}selected{% endif %}>No GST</option>
+          </select>
+          <div class="small-muted mt-1">Select tax split to be applied to all items in this purchase.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Items -->
+    <div class="m-card">
+      <div class="m-card-header">
+        <span class="icon"><i class="bi bi-box-seam"></i></span> Items
+        <div class="ms-auto d-flex gap-2">
+          <button type="button" id="btnAddProductGlobal" class="btn btn-outline-secondary btn-sm"><i class="bi bi-plus"></i> Quick Add Product</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-sm table-bordered align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:4%;">#</th>
+              <th style="width:30%;">Product</th>
+              <th style="width:8%;">Unit</th>
+              <th style="width:10%;">Stock</th>
+              <th style="width:8%;">Qty</th>
+              <th style="width:10%;">Unit Cost</th>
+              <th style="width:8%;">GST %</th>
+              <th style="width:10%;">Amount</th>
+              <th style="width:6%;">IMEI</th>
+              <th style="width:4%;"></th>
+            </tr>
+          </thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="mt-2">
+        <button type="button" id="addItemRow" class="add-row-btn"><i class="bi bi-plus-circle"></i> Add Item</button>
+        <small class="ms-3 small-muted">Tip: type 2+ chars to search products. Use the IMEI button to add serials for serialized products.</small>
+      </div>
+    </div>
+
+    <!-- Summary & Payments -->
+    <div class="m-card" id="paymentsCard">
+      <div class="m-card-header"><span class="icon"><i class="bi bi-calculator"></i></span> Summary & Payments</div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-md-3">
+          <label class="form-label">Subtotal</label>
+          <input type="text" id="subtotalInput" class="form-control" value="{{ form_data.subtotal|default:'0.00' }}" readonly>
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Discount</label>
+          <input type="number" step="0.01" min="0" id="discountInput" name="discount" class="form-control" value="{{ form_data.discount|default:'0' }}">
+        </div>
+        <div class="col-md-3" id="taxBreakdownCol">
+          <!-- Tax breakdown will be displayed here dynamically -->
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Grand Total</label>
+          <input type="text" id="grandTotal" name="grand_total" class="form-control fw-bold" value="{{ form_data.grand_total|default:'0.00' }}" readonly>
+        </div>
+      </div>
+
+      <div id="paymentsSection" class="mb-3">
+        <label class="form-label">Payments</label>
+        <div id="paymentsContainer"></div>
+        <div class="d-flex gap-2 mt-2">
+          <button type="button" id="addPaymentRow" class="add-row-btn"><i class="bi bi-plus-circle"></i> Add Payment</button>
+          <button type="button" id="fullPaymentBtn" class="btn btn-success btn-sm"><i class="bi bi-cash-stack"></i> Full Payment</button>
+        </div>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-3">
+          <label class="form-label">Paid Amount</label>
+          <input type="text" id="paidAmount" class="form-control" readonly value="{{ form_data.paid_amount|default:'0.00' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Balance</label>
+          <input type="text" id="balance" class="form-control" readonly value="{{ form_data.balance|default:'0.00' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Status</label>
+          <input type="text" id="paymentStatus" class="form-control status-unpaid" readonly value="{{ form_data.payment_status|default:'unpaid' }}">
+        </div>
+        <div class="col-md-3">
+          <label class="form-label">Notes</label>
+          <input type="text" name="notes" class="form-control" placeholder="Optional" value="{{ form_data.notes|default:'' }}">
+        </div>
+      </div>
+    </div>
+
+    <!-- HIDDEN -->
+    <input type="hidden" name="subtotal" id="subtotalHidden">
+    <input type="hidden" name="tax_total" id="taxTotalHidden">
+    <input type="hidden" name="payment_status" id="paymentStatusInput">
+
+  </form>
+
+  <!-- ACTION buttons -->
+  <div class="action-buttons">
+    <button class="btn btn-primary" id="saveBtn"><i class="bi bi-check-circle"></i> Save</button>
+    <button class="btn btn-success" id="savePrintBtn"><i class="bi bi-printer"></i> Save & Print</button>
+    <button class="btn btn-info text-white" id="saveDownloadBtn"><i class="bi bi-download"></i> Save & Download</button>
+  </div>
+</div>
+
+<!-- Add Vendor modal -->
+<div class="modal fade" id="addVendorModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Add Vendor</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="mb-2"><label class="form-label">Name *</label><input id="v_name" class="form-control"></div>
+      <div class="mb-2"><label class="form-label">Company</label><input id="v_company" class="form-control"></div>
+      <div class="mb-2"><label class="form-label">Phone</label><input id="v_phone" class="form-control"></div>
+      <div class="mb-2"><label class="form-label">GSTIN</label><input id="v_gstin" class="form-control"></div>
+      <div class="mb-2"><label class="form-label">Opening Balance</label><input id="v_opening" class="form-control" value="0.00"></div>
+      <div class="mb-2"><label class="form-label">Address</label><textarea id="v_address" class="form-control" rows="2"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      <button class="btn btn-primary" id="saveVendorBtn">Save Vendor</button>
+    </div>
+  </div></div>
+</div>
+
+<!-- Quick Add Product modal -->
+<div class="modal fade" id="addProductModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Quick Add Product</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div class="mb-2"><label class="form-label">Name *</label><input id="p_name" class="form-control"></div>
+      <div class="mb-2"><label class="form-label">SKU (optional)</label><input id="p_sku" class="form-control"></div>
+
+      <div class="row g-2">
+        <div class="col-md-6">
+          <label class="form-label">Category *</label>
+          <select id="p_category" class="form-select">
+            <option value="">-- Select category --</option>
+            {% for c in categories %}
+              <option value="{{ c.id }}">{{ c.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Company *</label>
+          <select id="p_company" class="form-select">
+            <option value="">-- Select company --</option>
+            {% for co in companies %}
+              <option value="{{ co.id }}">{{ co.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="mb-2 mt-2">
+        <label class="form-label">GST % (optional)</label>
+        <input id="p_gst" class="form-control" placeholder="e.g. 18.00">
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label">Serialized (IMEI)</label>
+        <select id="p_requires" class="form-select">
+          <option value="0">No</option>
+          <option value="1">Yes (IMEI / serial)</option>
+        </select>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label">MRP</label>
+        <input id="p_mrp" class="form-control" value="0">
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label">Min Stock</label>
+        <input id="p_min_stock" class="form-control" value="0">
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label">Description</label>
+        <textarea id="p_desc" class="form-control" rows="2"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      <button class="btn btn-primary" id="saveProductBtn">Save Product</button>
+    </div>
+  </div></div>
+</div>
+
+<!-- IMEI modal (per-row) -->
+<div class="modal fade" id="imeiModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title">Add IMEI / Serial Numbers</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <div id="imeiContainer" class="mb-2"></div>
+      <div class="small-muted">Enter one IMEI/Serial per input. Leave blank to create unit without IMEI for that slot.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      <button class="btn btn-primary" id="saveImeisBtn">Save IMEIs</button>
+    </div>
+  </div></div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+/* ========== Config & initial data ========== */
+// CSRF token
+const csrftoken = '{{ csrf_token }}';
+
+// server-sent JSON form data (if the view passed it)
+const initialFormData = {% if form_data_json %}{{ form_data_json|safe }}{% else %}null{% endif %};
+
+// fallback scalar fields from form_data if JSON not provided (useful for minimal preservation)
+const fallback = {
+  vendor: "{{ form_data.vendor|default:'' }}",
+  invoice_no: "{{ form_data.invoice_no|default:'' }}",
+  date: "{{ today }}",
+  gst_type: "{{ form_data.gst_type|default:'CGST_SGST' }}",
+  is_opening: "{{ form_data.is_opening|default:'' }}",
+  notes: "{{ form_data.notes|default:'' }}"
+};
+
+/* Utility helpers */
+function qs(sel, parent=document){ return parent.querySelector(sel); }
+function qsa(sel, parent=document){ return Array.from(parent.querySelectorAll(sel)); }
+function formatMoney(v){ return Number(v||0).toFixed(2); }
+function createEl(tag, attrs={}, inner=''){ const e=document.createElement(tag); for(const k in attrs) e.setAttribute(k, attrs[k]); if(inner) e.innerHTML = inner; return e; }
+
+/* ========== ITEMS logic ========== */
+let rowCounter = 0;
+let lastFocusedProductInput = null;
+let activeImeiRow = null;
+
+function createItemRow(pref=null){
+  // pref: optional object {product_id, display, unit_type, qty, cost, gst_percent, imeis: []}
+  const tbody = qs('#itemsBody');
+  const rowIndex = rowCounter++;
+  const tr = document.createElement('tr');
+  tr.dataset.rowIndex = rowIndex;
+  tr.innerHTML = `
+    <td class="sno text-center"></td>
+    <td>
+      <div class="autocomplete-wrapper position-relative">
+        <input type="text" class="form-control form-control-sm product-search" placeholder="Type product name or sku..." autocomplete="off" data-row="${rowIndex}">
+        <input type="hidden" name="item_product[]" class="item-product">
+        <input type="hidden" class="item-gst-percent" value="0">
+        <div class="autocomplete-results product-results"></div>
+      </div>
+    </td>
+    <td><input type="text" name="item_unit_type[]" class="form-control form-control-sm item-unit" readonly></td>
+    <td><div class="stock-display text-center small-muted">Enter product</div></td>
+    <td><input type="number" step="1" min="0" name="item_qty[]" class="form-control form-control-sm item-qty" value="1"></td>
+    <td><input type="number" step="0.01" min="0" name="item_cost[]" class="form-control form-control-sm item-cost" value="0.00"></td>
+    <td><input type="text" class="form-control form-control-sm item-gst-display text-center" readonly></td>
+    <td><input type="text" name="item_amount[]" class="form-control form-control-sm item-amount text-end" readonly></td>
+    <td class="text-center"><button type="button" class="btn btn-sm btn-outline-secondary btn-imei" title="Add IMEIs"><i class="bi bi-upc-scan"></i></button></td>
+    <td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-row"><i class="bi bi-x-lg"></i></button></td>
+  `;
+  tbody.appendChild(tr);
+  renumberRows();
+  attachItemRowEvents(tr);
+  attachProductSearch(tr);
+
+  // if pref provided, apply
+  if (pref){
+    const psearch = tr.querySelector('.product-search');
+    psearch.value = pref.display || '';
+    tr.querySelector('.item-product').value = pref.product_id || '';
+    tr.querySelector('.item-unit').value = pref.unit_type || 'pcs';
+    tr.querySelector('.item-qty').value = pref.qty || 1;
+    tr.querySelector('.item-cost').value = pref.cost || '0.00';
+    tr.querySelector('.item-qty').dataset.requiresUnique = (pref.requires_unique ? '1':'0');
+    tr.querySelector('.item-gst-percent').value = pref.gst_percent || '0';
+    tr.querySelector('.item-gst-display').value = pref.gst_percent ? pref.gst_percent + '%' : '';
+    if (pref.stock_qty !== undefined) tr.querySelector('.item-qty').dataset.stockQty = pref.stock_qty;
+    // attach saved IMEIs hidden inputs if any
+    if (pref.imeis && pref.imeis.length){
+      pref.imeis.forEach(v => {
+        const hidden = document.createElement('input');
+        hidden.type='hidden'; hidden.name = `item_imeis_${rowIndex}[]`; hidden.value = v;
+        qs('#purchaseForm').appendChild(hidden);
+      });
+    }
+    updateStockDisplay(tr);
+    recalcRow(tr);
+  }
+
+  return tr;
+}
+
+function renumberRows(){ qsa('#itemsBody .sno').forEach((c,i)=> c.textContent = i+1); }
+
+function attachItemRowEvents(tr){
+  const qty = tr.querySelector('.item-qty');
+  const cost = tr.querySelector('.item-cost');
+  const rem = tr.querySelector('.remove-row');
+  const imeiBtn = tr.querySelector('.btn-imei');
+
+  [qty,cost].forEach(el=> el.addEventListener('input', ()=>{
+    updateStockDisplay(tr);
+    recalcRow(tr);
+  }));
+
+  rem.addEventListener('click', ()=>{ tr.remove(); renumberRows(); recalcTotals(); });
+
+  imeiBtn.addEventListener('click', ()=> {
+    const requires = tr.querySelector('.item-qty').dataset.requiresUnique === '1';
+    if (!requires){
+      Swal.fire('Info','This product is not serialized (no IMEIs required).','info');
+      return;
+    }
+    openImeiModalForRow(tr);
+  });
+
+  const psearch = tr.querySelector('.product-search');
+  psearch.addEventListener('focus', ()=> lastFocusedProductInput = psearch);
+}
+
+/* ========== Product autocomplete (AJAX) ========== */
+let prodTimer = null;
+async function fetchProductSearch(q){
+  const url = `/akgt/ajax/search-products/?q=${encodeURIComponent(q)}`;
+  const res = await fetch(url, { headers: {'X-Requested-With':'XMLHttpRequest'} });
+  if (!res.ok) throw new Error('Server error searching products');
+  const j = await res.json();
+  if (j.status !== 'success') throw new Error(j.message || 'Invalid response');
+  return j.results;
+}
+
+function attachProductSearch(row){
+  const input = row.querySelector('.product-search');
+  const resultsDiv = row.querySelector('.product-results');
+  const hidden = row.querySelector('.item-product');
+  let selected = -1;
+
+  input.addEventListener('input', function(){
+    const q = this.value.trim();
+    if (q.length < 2){ resultsDiv.classList.remove('show'); hidden.value=''; updateStockDisplay(row); return; }
+    clearTimeout(prodTimer);
+    prodTimer = setTimeout(async ()=>{
+      try {
+        const results = await fetchProductSearch(q);
+        renderProductResults(resultsDiv, results, row);
+      } catch(err){
+        console.error(err);
+        resultsDiv.innerHTML = `<div class="autocomplete-item" style="color:#c00">Error: ${err.message}</div>`;
+        resultsDiv.classList.add('show');
+      }
+    }, 200);
+  });
+
+  input.addEventListener('keydown', function(e){
+    const items = resultsDiv.querySelectorAll('.autocomplete-item');
+    if (!items.length) return;
+    if (e.key === 'ArrowDown'){ e.preventDefault(); selected = Math.min(selected+1, items.length-1); updateActive(items, selected); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); selected = Math.max(selected-1, 0); updateActive(items, selected); }
+    else if (e.key === 'Enter'){ if (selected>=0 && items[selected]) { e.preventDefault(); items[selected].click(); } }
+  });
+
+  document.addEventListener('click', (ev)=> { if (!input.contains(ev.target) && !resultsDiv.contains(ev.target)) resultsDiv.classList.remove('show'); });
+
+  function updateActive(items, idx){ items.forEach((it,i)=> it.classList.toggle('active', i===idx)); if (items[idx]) items[idx].scrollIntoView({block:'nearest'}); }
+}
+
+function renderProductResults(resultsDiv, results, row){
+  resultsDiv.innerHTML = '';
+  if (!results.length){ resultsDiv.classList.remove('show'); return; }
+  results.forEach(p=>{
+    const div = document.createElement('div'); div.className='autocomplete-item';
+    div.innerHTML = `<div style="font-weight:600">${escapeHtml(p.display)}</div><div style="font-size:12px;color:#666">Stock: ${p.stock_qty} | GST: ${p.gst_percent}%</div>`;
+    div.dataset.product = JSON.stringify(p);
+    div.addEventListener('click', ()=> { applyProductToRow(p, row); resultsDiv.classList.remove('show'); });
+    resultsDiv.appendChild(div);
+  });
+  resultsDiv.classList.add('show');
+}
+
+function escapeHtml(s){ if (!s) return ''; return String(s).replace(/[&<>"'`=\/]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','/':'&#x2F;','`':'&#x60;','=':'&#x3D;'})[c]); }
+
+function applyProductToRow(product, row){
+  row.querySelector('.product-search').value = product.display;
+  row.querySelector('.item-product').value = product.id;
+  row.querySelector('.item-unit').value = product.unit_type || 'pcs';
+  const qtyEl = row.querySelector('.item-qty');
+  if (!qtyEl.value || Number(qtyEl.value) <= 0) qtyEl.value = 1;
+  qtyEl.dataset.stockQty = product.stock_qty || 0;
+  qtyEl.dataset.requiresUnique = product.requires_unique_unit ? '1':'0';
+  row.querySelector('.item-cost').value = product.last_cost || '0.00';
+  row.querySelector('.item-gst-percent').value = product.gst_percent || '0';
+  row.querySelector('.item-gst-display').value = product.gst_percent ? product.gst_percent + '%' : '';
+  updateStockDisplay(row);
+  recalcRow(row);
+}
+
+/* ========== stock display & row calc ========== */
+function updateStockDisplay(row){
+  const qty = row.querySelector('.item-qty');
+  const stock = Number(qty.dataset.stockQty || 0);
+  const display = row.querySelector('.stock-display');
+  if (!row.querySelector('.item-product').value) { display.textContent = 'Enter product'; return; }
+  if (stock <= 0) display.innerHTML = `<span class="small-muted">No stock</span>`;
+  else display.innerHTML = `<span style="color:#059669;font-weight:600">Stock: ${stock}</span>`;
+}
+
+function recalcRow(row){
+  const q = Number(row.querySelector('.item-qty').value || 0);
+  const c = Number(row.querySelector('.item-cost').value || 0);
+  const amt = q * c;
+  row.querySelector('.item-amount').value = amt > 0 ? formatMoney(amt) : '';
+  recalcTotals();
+}
+
+/* ========== totals & payments ========== */
+function calculateGST(lineTotal, gstPercent, gstType) {
+  if (!gstPercent || gstPercent <= 0) return { cgst: 0, sgst: 0, igst: 0 };
+  
+  const gstAmount = (lineTotal * gstPercent) / 100;
+  
+  if (gstType === 'IGST') {
+    return { cgst: 0, sgst: 0, igst: gstAmount };
+  } else if (gstType === 'CGST_SGST') {
+    const half = gstAmount / 2;
+    return { cgst: half, sgst: half, igst: 0 };
+  } else {
+    return { cgst: 0, sgst: 0, igst: 0 };
+  }
+}
+
+function recalcTotals(){
+  let subtotal = 0;
+  let totalCGST = 0;
+  let totalSGST = 0;
+  let totalIGST = 0;
+  
+  const gstType = qs('#gstType').value;
+  
+  // Calculate subtotal and taxes from all rows
+  qsa('#itemsBody tr').forEach(row => {
+    const amt = Number(row.querySelector('.item-amount').value || 0);
+    subtotal += amt;
+    
+    const gstPercent = Number(row.querySelector('.item-gst-percent').value || 0);
+    if (gstPercent > 0) {
+      const taxes = calculateGST(amt, gstPercent, gstType);
+      totalCGST += taxes.cgst;
+      totalSGST += taxes.sgst;
+      totalIGST += taxes.igst;
+    }
+  });
+  
+  subtotal = Number(subtotal.toFixed(2));
+  totalCGST = Number(totalCGST.toFixed(2));
+  totalSGST = Number(totalSGST.toFixed(2));
+  totalIGST = Number(totalIGST.toFixed(2));
+  
+  qs('#subtotalInput').value = formatMoney(subtotal);
+
+  const discount = Math.max(0, Number(qs('#discountInput').value || 0));
+  
+  // Display tax breakdown
+  const taxCol = qs('#taxBreakdownCol');
+  const totalTax = totalCGST + totalSGST + totalIGST;
+  
+  if (gstType === 'NO_GST' || totalTax === 0) {
+    taxCol.innerHTML = '';
+  } else if (gstType === 'IGST') {
+    taxCol.innerHTML = `
+      <label class="form-label">IGST</label>
+      <input type="text" class="form-control" value="${formatMoney(totalIGST)}" readonly>
+    `;
+  } else if (gstType === 'CGST_SGST') {
+    taxCol.innerHTML = `
+      <label class="form-label">CGST + SGST</label>
+      <div class="d-flex gap-2">
+        <input type="text" class="form-control" value="${formatMoney(totalCGST)}" readonly title="CGST" placeholder="CGST">
+        <input type="text" class="form-control" value="${formatMoney(totalSGST)}" readonly title="SGST" placeholder="SGST">
+      </div>
+      <small class="text-muted">Total: ${formatMoney(totalCGST + totalSGST)}</small>
+    `;
+  }
+  
+  const grand = Math.max(0, subtotal - discount + totalTax);
+  qs('#grandTotal').value = formatMoney(grand);
+
+  // payments
+  let paid = 0;
+  qsa('.pay-amount').forEach(p=> paid += Number(p.value || 0));
+  qs('#paidAmount').value = formatMoney(paid);
+  const balance = Math.max(0, grand - paid);
+  qs('#balance').value = formatMoney(balance);
+  const statusEl = qs('#paymentStatus');
+  if (paid <= 0) { statusEl.value='Unpaid'; statusEl.className='form-control status-unpaid'; }
+  else if (balance <= 0) { statusEl.value='Paid'; statusEl.className='form-control status-paid'; }
+  else { statusEl.value='Partial'; statusEl.className='form-control status-partial'; }
+
+  qs('#subtotalHidden').value = formatMoney(subtotal);
+  qs('#taxTotalHidden').value = formatMoney(totalTax);
+  qs('#paymentStatusInput').value = statusEl.value.toLowerCase();
+}
+
+/* Continues with payment rows, IMEI modal, vendor/product AJAX, validation, and initialization... */
+
+/* ========== payments rows ========== */
+function createPaymentRow(pd=null, method='cash', amount=null, note=''){
+  const container = qs('#paymentsContainer');
+  const div = document.createElement('div');
+  div.className='d-flex gap-2 align-items-end mb-2';
+  const today = new Date().toISOString().split('T')[0];
+  div.innerHTML = `
+    <div style="width:140px"><label class="form-label">Date</label><input type="date" name="payment_date[]" class="form-control form-control-sm pay-date" value="${pd||today}" required></div>
+    <div style="width:120px"><label class="form-label">Method</label>
+      <select name="payment_method[]" class="form-select form-select-sm pay-method">
+        <option value="cash" ${method==='cash'?'selected':''}>Cash</option>
+        <option value="bank" ${method==='bank'?'selected':''}>Bank</option>
+        <option value="upi" ${method==='upi'?'selected':''}>UPI</option>
+        <option value="other" ${method==='other'?'selected':''}>Other</option>
+      </select></div>
+    <div style="flex:1"><label class="form-label">Amount</label><input type="number" step="0.01" name="payment_amount[]" class="form-control form-control-sm pay-amount" value="${amount || ''}" required></div>
+    <div style="width:160px"><label class="form-label">Ref</label><input type="text" name="payment_note[]" class="form-control form-control-sm pay-note" value="${note || ''}"></div>
+    <div style="width:40px"><label style="opacity:0">x</label><button type="button" class="btn btn-sm btn-outline-danger remove-pay"><i class="bi bi-x-lg"></i></button></div>
+  `;
+  container.appendChild(div);
+  div.querySelector('.pay-amount').addEventListener('input', recalcTotals);
+  div.querySelector('.remove-pay').addEventListener('click', ()=>{ div.remove(); recalcTotals(); });
+}
+
+/* ========== IMEI modal handling ========== */
+function openImeiModalForRow(tr){
+  activeImeiRow = tr;
+  const qty = Number(tr.querySelector('.item-qty').value || 0);
+  const idx = tr.dataset.rowIndex;
+  // clear container
+  const container = qs('#imeiContainer');
+  container.innerHTML = '';
+  // load previously saved imeis for this row if any
+  const existing = qsa(`input[name="item_imeis_${idx}[]"]`).map(i=>i.value);
+  for(let i=0;i<qty;i++){
+    const val = existing[i] || '';
+    const div = createEl('div', {class:'imei-field'});
+    div.innerHTML = `<input class="form-control imei-field-input" data-pos="${i}" placeholder="IMEI / Serial #${i+1}" value="${val}">`;
+    container.appendChild(div);
+  }
+  new bootstrap.Modal(document.getElementById('imeiModal')).show();
+}
+
+document.getElementById('saveImeisBtn').addEventListener('click', ()=>{
+  if (!activeImeiRow) return;
+  const idx = activeImeiRow.dataset.rowIndex;
+  // remove old hidden inputs for this row
+  qsa(`input[name^="item_imeis_${idx}[]"]`).forEach(n=>n.remove());
+  const inputs = qsa('#imeiContainer .imei-field-input');
+  const form = qs('#purchaseForm');
+  inputs.forEach(inp=>{
+    const v = inp.value.trim();
+    const hidden = document.createElement('input'); hidden.type='hidden'; hidden.name = `item_imeis_${idx}[]`; hidden.value = v;
+    form.appendChild(hidden);
+  });
+  bootstrap.Modal.getInstance(document.getElementById('imeiModal')).hide();
+});
+
+/* ========== Quick-add vendor/product AJAX ---------- */
+qs('#btnAddVendor')?.addEventListener('click', ()=> new bootstrap.Modal(document.getElementById('addVendorModal')).show());
+
+qs('#saveVendorBtn')?.addEventListener('click', async ()=>{
+  const payload = {
+    name: qs('#v_name').value.trim(),
+    company_name: qs('#v_company').value.trim(),
+    phone1: qs('#v_phone').value.trim(),
+    gstin: qs('#v_gstin').value.trim(),
+    opening_balance: qs('#v_opening').value.trim() || '0.00',
+    address: qs('#v_address').value.trim(),
+  };
+  if (!payload.name) { Swal.fire('Error','Vendor name required','error'); return; }
+  try {
+    const res = await fetch('/akgt/ajax/add-vendor/', {
+      method:'POST', credentials:'same-origin',
+      headers:{ 'Content-Type':'application/json', 'X-CSRFToken': csrftoken, 'X-Requested-With':'XMLHttpRequest' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || data.status!='success') throw new Error(data.message || 'Failed to add vendor');
+    const opt = document.createElement('option'); opt.value = data.vendor.id; opt.textContent = data.vendor.display;
+    qs('#vendorSelect').appendChild(opt); qs('#vendorSelect').value = data.vendor.id;
+    bootstrap.Modal.getInstance(document.getElementById('addVendorModal')).hide();
+    Swal.fire('Success','Vendor added','success');
+  } catch(err){ console.error(err); Swal.fire('Error', err.message || 'Failed','error'); }
+});
+
+qs('#btnAddProductGlobal')?.addEventListener('click', ()=> new bootstrap.Modal(document.getElementById('addProductModal')).show());
+
+qs('#saveProductBtn')?.addEventListener('click', async ()=>{
+  const payload = {
+    name: qs('#p_name').value.trim(),
+    sku: qs('#p_sku').value.trim(),
+    category: qs('#p_category').value,
+    company: qs('#p_company').value,
+    gst_percent: qs('#p_gst').value.trim() || null,
+    requires_unique_unit: qs('#p_requires').value === '1',
+    mrp: qs('#p_mrp').value.trim() || "0.00",
+    min_stock: qs('#p_min_stock').value.trim() || 0,
+    description: qs('#p_desc').value.trim(),
+  };
+  if (!payload.name || !payload.category || !payload.company) { Swal.fire('Error','Name, Category and Company are required','error'); return; }
+  try {
+    const res = await fetch('/akgt/ajax/add-product/', {
+      method:'POST', credentials:'same-origin',
+      headers:{ 'Content-Type':'application/json', 'X-CSRFToken': csrftoken, 'X-Requested-With':'XMLHttpRequest' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || data.status!='success') throw new Error(data.message || 'Failed to add product');
+
+    // if a product search input is focused, inject new product into it
+    if (lastFocusedProductInput){
+      lastFocusedProductInput.value = data.product.display;
+      const tr = lastFocusedProductInput.closest('tr');
+      if (tr){
+        tr.querySelector('.item-product').value = data.product.id;
+        tr.querySelector('.item-unit').value = 'pcs';
+        tr.querySelector('.item-cost').value = payload.mrp || 0;
+        tr.querySelector('.item-qty').value = 1;
+        tr.querySelector('.item-qty').dataset.requiresUnique = payload.requires_unique_unit ? '1':'0';
+        tr.querySelector('.item-gst-percent').value = payload.gst_percent || '0';
+        tr.querySelector('.item-gst-display').value = payload.gst_percent ? payload.gst_percent + '%' : '';
+        recalcRow(tr); updateStockDisplay(tr);
+      }
+    }
+
+    bootstrap.Modal.getInstance(document.getElementById('addProductModal')).hide();
+    Swal.fire('Success','Product added','success');
+
+  } catch(err){ console.error(err); Swal.fire('Error', err.message || 'Failed','error'); }
+});
+
+/* ========== Validation & submit ========== */
+function validateForm(){
+  const errors = [];
+  if (!qs('#dateInput').value) errors.push('Please select invoice date');
+  const rows = qsa('#itemsBody tr');
+  if (!rows.length) errors.push('Add at least one item');
+  rows.forEach((r, idx)=>{
+    const pid = r.querySelector('.item-product').value;
+    if (!pid) errors.push(`Row ${idx+1}: Please select a product`);
+    const q = Number(r.querySelector('.item-qty').value || 0);
+    if (q <= 0) errors.push(`Row ${idx+1}: Quantity must be > 0`);
+    const requires = r.querySelector('.item-qty').dataset.requiresUnique === '1';
+    if (requires){
+      const index = r.dataset.rowIndex;
+      const imeis = qsa(`input[name="item_imeis_${index}[]"]`);
+      if (imeis.length > 0 && imeis.filter(i=>i.value.trim()!=='').length < q) {
+        errors.push(`Row ${idx+1}: Not enough IMEIs provided (expected ${q})`);
+      }
+    }
+  });
+
+  if (errors.length){
+    Swal.fire({ icon:'error', title:'Validation error', html: errors.map(e=>`• ${e}`).join('<br>') });
+    return false;
+  }
+  return true;
+}
+
+function submitForm(action){
+  if (!validateForm()) return;
+  // attach action and submit
+  let existing = qs('input[name="form_action_hidden"]');
+  if (existing) existing.remove();
+  const act = createEl('input', {type:'hidden', name:'action', value:action, id:'form_action_hidden'});
+  qs('#purchaseForm').appendChild(act);
+  Swal.fire({ title:'Saving...', allowOutsideClick:false, didOpen:()=> Swal.showLoading() });
+  qs('#purchaseForm').submit();
+}
+
+/* ========== Opening toggle behaviour ========== */
+qs('#isOpening').addEventListener('change', function(){
+  const isOpening = this.checked;
+  if (isOpening){
+    qs('#paymentsSection').style.display = 'none';
+    qsa('#paymentsContainer input, #paymentsContainer select').forEach(el=>el.disabled=true);
+  } else {
+    qs('#paymentsSection').style.display = 'block';
+    qsa('#paymentsContainer input, #paymentsContainer select').forEach(el=>el.disabled=false);
+  }
+});
+
+/* ========== Events & Init ========== */
+document.getElementById('addItemRow').addEventListener('click', ()=> createItemRow());
+document.getElementById('addPaymentRow').addEventListener('click', ()=> createPaymentRow());
+document.getElementById('fullPaymentBtn').addEventListener('click', ()=> {
+  const grand = Number(qs('#grandTotal').value || 0);
+  const paid = Number(qs('#paidAmount').value || 0);
+  const rem = Math.max(0, grand - paid);
+  if (rem <= 0) { Swal.fire('Info','Already fully paid','info'); return; }
+  createPaymentRow(null, 'cash', rem.toFixed(2));
+  recalcTotals();
+});
+document.getElementById('saveBtn').addEventListener('click', ()=> submitForm('save'));
+document.getElementById('savePrintBtn').addEventListener('click', ()=> submitForm('save_print'));
+document.getElementById('saveDownloadBtn').addEventListener('click', ()=> submitForm('save_download'));
+qs('#discountInput').addEventListener('input', recalcTotals);
+qs('#gstType').addEventListener('change', recalcTotals);
+
+/* Initialize on DOMContentLoaded */
+document.addEventListener('DOMContentLoaded', ()=> {
+  // If server provided JSON form_data, restore whole form
+  if (initialFormData){
+    try {
+      const fd = initialFormData;
+      // scalar fields
+      if (fd.vendor) qs('#vendorSelect').value = fd.vendor;
+      if (fd.date) qs('#dateInput').value = fd.date;
+      if (fd.invoice_no) qs('input[name="invoice_no"]').value = fd.invoice_no;
+      if (fd.gst_type) qs('#gstType').value = fd.gst_type;
+      if (fd.is_opening) qs('#isOpening').checked = !!fd.is_opening;
+
+      // restore payment rows
+      if (fd['payment_amount[]']){
+        // ensure arrays
+        const pdates = Array.isArray(fd['payment_date[]']) ? fd['payment_date[]'] : [fd['payment_date[]']].filter(Boolean);
+        const pmethods = Array.isArray(fd['payment_method[]']) ? fd['payment_method[]'] : [fd['payment_method[]']].filter(Boolean);
+        const pamounts = Array.isArray(fd['payment_amount[]']) ? fd['payment_amount[]'] : [fd['payment_amount[]']].filter(Boolean);
+        const pnotes = Array.isArray(fd['payment_note[]']) ? fd['payment_note[]'] : [fd['payment_note[]']].filter(Boolean);
+        for(let i=0;i<pamounts.length;i++){
+          createPaymentRow(pdates[i]||null, pmethods[i]||'cash', pamounts[i]||null, pnotes[i]||'');
+        }
+      } else {
+        createPaymentRow();
+      }
+
+      // restore items: server form_data should include item_product[], item_qty[], item_cost[] and optional item_imeis_<index>[]
+      const pids = fd['item_product[]'] || [];
+      const qtys = fd['item_qty[]'] || [];
+      const costs = fd['item_cost[]'] || [];
+      // ensure arrays
+      const arrPids = Array.isArray(pids) ? pids : (pids ? [pids] : []);
+      const arrQtys = Array.isArray(qtys) ? qtys : (qtys ? [qtys] : []);
+      const arrCosts = Array.isArray(costs) ? costs : (costs ? [costs] : []);
+
+      if (arrPids.length){
+        for(let i=0;i<arrPids.length;i++){
+          const product_display = fd[`item_display_${i}`] || ''; // optional helper if view stored display
+          const imeis = fd[`item_imeis_${i}[]`] || [];
+          const pref = {
+            product_id: arrPids[i],
+            display: product_display,
+            unit_type: 'pcs',
+            qty: arrQtys[i] || 1,
+            cost: arrCosts[i] || '0.00',
+            requires_unique: false,
+            stock_qty: 0,
+            gst_percent: fd[`item_gst_${i}`] || '0',
+            imeis: Array.isArray(imeis) ? imeis : (imeis ? [imeis] : [])
+          };
+          createItemRow(pref);
+        }
+      } else {
+        createItemRow();
+      }
+
+    } catch(err){
+      console.error('Restore error', err);
+      createItemRow();
+      createPaymentRow();
+    }
+
+  } else {
+    // no server-side form JSON: fallback to scalar prefill + single empty row
+    if (fallback.vendor) qs('#vendorSelect').value = fallback.vendor;
+    if (fallback.date) qs('#dateInput').value = fallback.date;
+    if (fallback.invoice_no) qs('input[name="invoice_no"]').value = fallback.invoice_no;
+    if (fallback.gst_type) qs('#gstType').value = fallback.gst_type;
+    if (fallback.is_opening && fallback.is_opening !== '') qs('#isOpening').checked = true;
+
+    createItemRow();
+    createPaymentRow();
+  }
+
+  // init totals
+  recalcTotals();
+
+  // track last focused product input
+  document.addEventListener('focusin', (e)=> {
+    if (e.target && e.target.classList && e.target.classList.contains('product-search')) lastFocusedProductInput = e.target;
+  });
+});
+</script>
+{% endblock %}

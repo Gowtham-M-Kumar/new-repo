@@ -79,6 +79,43 @@
                 </div>
             </div>
 
+            <div class="menu-item has-sub">
+                <a class="submenu-toggle">
+                    <i class="bi bi-grid-fill"></i>
+                    <span class="text">Products</span>
+                    <i class="bi bi-chevron-down caret"></i>
+                </a>
+                <div class="submenu">
+                    <a href="{% url 'akgt:product_add' %}">Add Product</a>
+                    <a href="{% url 'akgt:product_list' %}">Product List</a>
+                </div>
+            </div>
+
+            <div class="menu-item has-sub">
+                <a class="submenu-toggle">
+                    <i class="bi bi-grid-fill"></i>
+                    <span class="text">Vendors</span>
+                    <i class="bi bi-chevron-down caret"></i>
+                </a>
+                <div class="submenu">
+                    <a href="{% url 'akgt:vendor_add' %}">Add Vendor</a>
+                    <a href="{% url 'akgt:vendor_list' %}">Vendor List</a>
+                </div>
+            </div>
+
+
+            <div class="menu-item has-sub">
+                <a class="submenu-toggle">
+                    <i class="bi bi-grid-fill"></i>
+                    <span class="text">Purchases</span>
+                    <i class="bi bi-chevron-down caret"></i>
+                </a>
+                <div class="submenu">
+                    <a href="{% url 'akgt:purchase_add' %}">Add Purchase</a>
+                    <a href="{% url 'akgt:purchase_list' %}">Purchase List</a>
+                </div>
+            </div>
+
 
             <!-- Logout -->
             <div class="menu-title">Account</div>

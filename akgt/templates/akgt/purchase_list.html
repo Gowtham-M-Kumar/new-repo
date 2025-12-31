@@ -1,0 +1,264 @@
+{% extends "akgt/base.html" %}
+{% load static %}
+
+{% block title %}Purchase List{% endblock %}
+{% block breadcrumb %}Purchases{% endblock %}
+
+{% block styles %}
+<style>
+.page-wrapper { max-width: 1400px; margin: 0 auto; padding-bottom: 40px; }
+.m-card { background:#fff; border-radius:16px; padding:20px; margin-bottom:18px; border:1px solid rgba(15,23,42,0.06); box-shadow:0 2px 6px rgba(15,23,42,0.06); }
+.m-card-header { font-size:16px; font-weight:600; color:#111827; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
+.m-card-header span.icon { width:26px; height:26px; border-radius:999px; background:#eef2ff; color:#4f46e5; display:flex; align-items:center; justify-content:center; }
+.table-sm th, .table-sm td { font-size:13px; padding:10px; vertical-align:middle; }
+.badge { font-size:11px; padding:4px 8px; font-weight:600; }
+.badge-paid { background:#d1fae5; color:#065f46; }
+.badge-unpaid { background:#fee2e2; color:#991b1b; }
+.badge-partial { background:#fef3c7; color:#92400e; }
+.badge-opening { background:#dbeafe; color:#1e40af; }
+.search-box { max-width:300px; }
+.filter-box { background:#f9fafb; border-radius:12px; padding:16px; margin-bottom:16px; }
+.btn-filter { font-size:13px; }
+.pagination { margin-top:20px; }
+.action-btns a, .action-btns button { margin:0 3px; padding:4px 8px; font-size:12px; }
+.stats-card { background:linear-gradient(135deg, #667eea 0%, #764ba2 100%); color:white; border-radius:12px; padding:20px; margin-bottom:16px; }
+.stats-card h6 { opacity:0.9; margin:0; font-size:13px; }
+.stats-card h3 { margin:8px 0 0 0; font-weight:700; }
+.empty-state { text-align:center; padding:60px 20px; color:#6b7280; }
+.empty-state i { font-size:64px; opacity:0.3; margin-bottom:16px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-wrapper">
+
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="m-0">Purchases</h4>
+      <p class="text-muted mb-0" style="font-size:13px;">Manage all purchase records</p>
+    </div>
+    <a href="{% url 'akgt:purchase_add' %}" class="btn btn-primary d-flex align-items-center gap-2">
+      <i class="bi bi-plus-circle"></i> Add Purchase
+    </a>
+  </div>
+
+  {% if messages %}
+    {% for msg in messages %}
+      <div class="alert alert-{{ msg.tags }} alert-dismissible fade show">
+        {{ msg }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <!-- Filters -->
+  <div class="m-card">
+    <form method="GET" id="filterForm">
+      <div class="row g-3">
+        <div class="col-md-3">
+          <input type="text" name="search" class="form-control" placeholder="Search invoice, vendor..." value="{{ search_query }}">
+        </div>
+        <div class="col-md-2">
+          <select name="vendor" class="form-select">
+            <option value="">All Vendors</option>
+            {% for v in vendors %}
+              <option value="{{ v.id }}" {% if selected_vendor == v.id|stringformat:"s" %}selected{% endif %}>{{ v.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2">
+          <input type="date" name="date_from" class="form-control" placeholder="From Date" value="{{ date_from }}">
+        </div>
+        <div class="col-md-2">
+          <input type="date" name="date_to" class="form-control" placeholder="To Date" value="{{ date_to }}">
+        </div>
+        <div class="col-md-2">
+          <select name="payment_status" class="form-select">
+            <option value="">All Status</option>
+            <option value="paid" {% if payment_status == "paid" %}selected{% endif %}>Paid</option>
+            <option value="partial" {% if payment_status == "partial" %}selected{% endif %}>Partial</option>
+            <option value="unpaid" {% if payment_status == "unpaid" %}selected{% endif %}>Unpaid</option>
+          </select>
+        </div>
+        <div class="col-md-1">
+          <button type="submit" class="btn btn-primary w-100"><i class="bi bi-filter"></i></button>
+        </div>
+      </div>
+      <div class="row g-3 mt-2">
+        <div class="col-md-2">
+          <select name="is_opening" class="form-select">
+            <option value="">All Types</option>
+            <option value="1" {% if is_opening == "1" %}selected{% endif %}>Opening Stock</option>
+            <option value="0" {% if is_opening == "0" %}selected{% endif %}>Regular Purchase</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <a href="{% url 'akgt:purchase_list' %}" class="btn btn-outline-secondary w-100">Clear Filters</a>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Purchase Table -->
+  <div class="m-card">
+    <div class="m-card-header">
+      <span class="icon"><i class="bi bi-list-ul"></i></span>
+      Purchase Records ({{ page_obj.paginator.count }} total)
+    </div>
+
+    {% if page_obj %}
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th style="width:8%;">Date</th>
+              <th style="width:10%;">Invoice #</th>
+              <th style="width:20%;">Vendor</th>
+              <th style="width:8%;">Items</th>
+              <th style="width:10%;" class="text-end">Subtotal</th>
+              <th style="width:10%;" class="text-end">Tax</th>
+              <th style="width:10%;" class="text-end">Total</th>
+              <th style="width:10%;">Status</th>
+              <th style="width:10%;">Type</th>
+              <th style="width:14%;" class="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for purchase in page_obj %}
+              <tr>
+                <td>{{ purchase.invoice_date|date:"d M Y" }}</td>
+                <td>
+                  {% if purchase.invoice_no %}
+                    <strong>{{ purchase.invoice_no }}</strong>
+                  {% else %}
+                    <span class="text-muted">—</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if purchase.vendor %}
+                    {{ purchase.vendor.name }}
+                    {% if purchase.vendor.company_name %}
+                      <br><small class="text-muted">{{ purchase.vendor.company_name }}</small>
+                    {% endif %}
+                  {% else %}
+                    <span class="text-muted">No Vendor</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <span class="badge bg-secondary">{{ purchase.items.count }} items</span>
+                </td>
+                <td class="text-end">₹{{ purchase.subtotal|floatformat:2 }}</td>
+                <td class="text-end">₹{{ purchase.tax_total|floatformat:2 }}</td>
+                <td class="text-end"><strong>₹{{ purchase.grand_total|floatformat:2 }}</strong></td>
+                <td>
+                  {% if purchase.payment_status == 'paid' %}
+                    <span class="badge badge-paid">Paid</span>
+                  {% elif purchase.payment_status == 'partial' %}
+                    <span class="badge badge-partial">Partial</span>
+                  {% else %}
+                    <span class="badge badge-unpaid">Unpaid</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if purchase.is_opening %}
+                    <span class="badge badge-opening">Opening</span>
+                  {% else %}
+                    <span class="text-muted" style="font-size:12px;">Regular</span>
+                  {% endif %}
+                </td>
+                <td class="text-center action-btns">
+                  <a href="{% url 'akgt:purchase_view' purchase.id %}" class="btn btn-sm btn-info text-white" title="View Details">
+                    <i class="bi bi-eye"></i>
+                  </a>
+                  <a href="" class="btn btn-sm btn-warning text-white" title="Edit">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <button type="button" class="btn btn-sm btn-danger" onclick="confirmDelete({{ purchase.id }})" title="Delete">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      {% if page_obj.has_other_pages %}
+        <nav>
+          <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+              <li class="page-item">
+                <a class="page-link" href="?page=1{% if search_query %}&search={{ search_query }}{% endif %}{% if selected_vendor %}&vendor={{ selected_vendor }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if payment_status %}&payment_status={{ payment_status }}{% endif %}{% if is_opening %}&is_opening={{ is_opening }}{% endif %}">First</a>
+              </li>
+              <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if selected_vendor %}&vendor={{ selected_vendor }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if payment_status %}&payment_status={{ payment_status }}{% endif %}{% if is_opening %}&is_opening={{ is_opening }}{% endif %}">Previous</a>
+              </li>
+            {% endif %}
+
+            <li class="page-item active">
+              <span class="page-link">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+            </li>
+
+            {% if page_obj.has_next %}
+              <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if search_query %}&search={{ search_query }}{% endif %}{% if selected_vendor %}&vendor={{ selected_vendor }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if payment_status %}&payment_status={{ payment_status }}{% endif %}{% if is_opening %}&is_opening={{ is_opening }}{% endif %}">Next</a>
+              </li>
+              <li class="page-item">
+                <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if search_query %}&search={{ search_query }}{% endif %}{% if selected_vendor %}&vendor={{ selected_vendor }}{% endif %}{% if date_from %}&date_from={{ date_from }}{% endif %}{% if date_to %}&date_to={{ date_to }}{% endif %}{% if payment_status %}&payment_status={{ payment_status }}{% endif %}{% if is_opening %}&is_opening={{ is_opening }}{% endif %}">Last</a>
+              </li>
+            {% endif %}
+          </ul>
+        </nav>
+      {% endif %}
+
+    {% else %}
+      <div class="empty-state">
+        <i class="bi bi-inbox"></i>
+        <h5>No purchases found</h5>
+        <p class="text-muted">Start by adding your first purchase.</p>
+        <a href="{% url 'akgt:purchase_add' %}" class="btn btn-primary mt-3">
+          <i class="bi bi-plus-circle"></i> Add Purchase
+        </a>
+      </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Confirm Delete</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p>Are you sure you want to delete this purchase? This action cannot be undone.</p>
+        <p class="text-danger"><strong>Warning:</strong> All associated inventory units will also be deleted.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form id="deleteForm" method="POST" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Delete Purchase</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+function confirmDelete(purchaseId) {
+  const form = document.getElementById('deleteForm');
+  form.action = `/akgt/purchase/${purchaseId}/delete/`;
+  const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+  modal.show();
+}
+</script>
+{% endblock %}

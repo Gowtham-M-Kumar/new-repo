@@ -1,0 +1,82 @@
+{% extends "akgt/base.html" %}
+{% block title %}Print Stickers — Purchase {{ purchase.id }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div><h5>Print Stickers — Purchase #{{ purchase.id }}</h5></div>
+  <div>
+    <button class="btn btn-primary" id="btnPreview">Reload Preview</button>
+    <button class="btn btn-secondary" id="btnReset">Reset Nudge</button>
+    <button class="btn btn-success" id="btnDownload">Download PDF</button>
+  </div>
+</div>
+
+<div style="display:flex;gap:12px;">
+  <div>
+    <div style="margin-bottom:8px;color:#555">Preview (Ribbon width = 101.6mm). Use nudge controls to calibrate.</div>
+
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+      <label style="font-size:13px">Offset X (mm)</label>
+      <input id="offsetX" type="range" min="-3" max="3" step="0.1" value="0">
+      <span id="offsetXVal">0.0</span>
+      <label style="font-size:13px;margin-left:8px">Offset Y (mm)</label>
+      <input id="offsetY" type="range" min="-3" max="3" step="0.1" value="0">
+      <span id="offsetYVal">0.0</span>
+    </div>
+
+    <iframe id="pdfPreview" src="{{ preview_url }}" style="width:101.6mm;height:220mm;border:1px solid #ddd;" title="Label preview"></iframe>
+  </div>
+
+  <div style="flex:1">
+    <div style="padding:12px;border:1px solid #eee;background:#fff;">
+      <h6>Sample</h6>
+      <ul>
+        {% for s in sample_labels %}
+          <li>{{ s.product }}</li>
+        {% empty %}
+          <li>No sample labels</li>
+        {% endfor %}
+      </ul>
+      <div style="margin-top:12px;color:#666;font-size:13px;">
+        Tip: Move offsets until preview aligns with your physical roll. Then click <strong>Download PDF</strong> to save a calibrated PDF to print (Scale 100%, margins none).
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const previewBase = "{{ preview_url }}";
+const downloadBase = "{{ download_url }}";
+const iframe = document.getElementById('pdfPreview');
+const offX = document.getElementById('offsetX');
+const offY = document.getElementById('offsetY');
+const offXVal = document.getElementById('offsetXVal');
+const offYVal = document.getElementById('offsetYVal');
+const btnPreview = document.getElementById('btnPreview');
+const btnDownload = document.getElementById('btnDownload');
+const btnReset = document.getElementById('btnReset');
+
+function updatePreview() {
+  const x = parseFloat(offX.value).toFixed(1);
+  const y = parseFloat(offY.value).toFixed(1);
+  offXVal.textContent = x;
+  offYVal.textContent = y;
+  iframe.src = previewBase + `?offset_x_mm=${x}&offset_y_mm=${y}&t=${Date.now()}`;
+}
+
+btnPreview.addEventListener('click', updatePreview);
+offX.addEventListener('input', updatePreview);
+offY.addEventListener('input', updatePreview);
+
+btnReset.addEventListener('click', () => {
+  offX.value = 0; offY.value = 0; updatePreview();
+});
+
+btnDownload.addEventListener('click', () => {
+  const x = parseFloat(offX.value).toFixed(1);
+  const y = parseFloat(offY.value).toFixed(1);
+  // redirect to download endpoint (forces file download)
+  window.location.href = downloadBase + `?offset_x_mm=${x}&offset_y_mm=${y}`;
+});
+</script>
+{% endblock %}

@@ -1,0 +1,169 @@
+{% extends "akgt/base.html" %}
+{% load static %}
+
+{% block title %}Product{% endblock %}
+{% block breadcrumb %}
+<a href="{% url 'akgt:product_list' %}" class="text-muted text-decoration-none">
+    Products
+</a> / {{ product.name }}
+{% endblock %}
+
+{% block content %}
+
+<div class="card shadow-sm p-4" style="max-width:900px;margin:auto;">
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="d-flex align-items-center">
+        <a href="{% url 'akgt:product_list' %}"
+           class="btn btn-light border me-3">
+            <i class="bi bi-arrow-left"></i> Back
+        </a>
+        <h4 class="fw-bold m-0">Product Details</h4>
+    </div>
+
+    <div>
+        <button class="btn btn-primary" id="editBtn">Edit</button>
+        <a href="{% url 'akgt:product_delete' product.id %}"
+           class="btn btn-danger"
+           onclick="return confirm('Delete this product?');">
+            Delete
+        </a>
+    </div>
+</div>
+
+<!-- EDIT FORM -->
+<form id="editForm" method="POST"
+      action="{% url 'akgt:product_update' product.id %}"
+      style="display:none;">
+{% csrf_token %}
+
+<div class="row g-3">
+
+<div class="col-md-6">
+<label class="form-label fw-semibold">Product Name *</label>
+<input type="text" name="name" class="form-control"
+       value="{{ product.name }}">
+</div>
+
+<div class="col-md-6">
+<label class="form-label fw-semibold">SKU *</label>
+<input type="text" name="sku" class="form-control"
+       value="{{ product.sku }}">
+</div>
+
+<div class="col-md-6">
+<label class="form-label fw-semibold">Category *</label>
+<select name="category" class="form-select">
+{% for c in categories %}
+<option value="{{ c.id }}"
+        {% if product.category.id == c.id %}selected{% endif %}>
+    {{ c.name }}
+</option>
+{% endfor %}
+</select>
+</div>
+
+<div class="col-md-6">
+<label class="form-label fw-semibold">Company</label>
+<select name="company" class="form-select">
+<option value="">-- None --</option>
+{% for co in companies %}
+<option value="{{ co.id }}"
+        {% if product.company and product.company.id == co.id %}selected{% endif %}>
+    {{ co.name }}
+</option>
+{% endfor %}
+</select>
+</div>
+
+<div class="col-md-4">
+<label class="form-label fw-semibold">GST %</label>
+<input type="number" step="0.01" name="gst_percent"
+       class="form-control"
+       value="{{ product.gst_percent|default:'' }}">
+</div>
+
+<div class="col-md-4">
+<label class="form-label fw-semibold">Unique Unit</label>
+<div class="form-check mt-2">
+<input type="checkbox" name="requires_unique_unit"
+       class="form-check-input"
+       {% if product.requires_unique_unit %}checked{% endif %}>
+<label class="form-check-label">IMEI / Serial based</label>
+</div>
+</div>
+
+<div class="col-md-4">
+<label class="form-label fw-semibold">Min Stock</label>
+<input type="number" name="min_stock" class="form-control"
+       value="{{ product.min_stock }}">
+</div>
+
+<div class="col-md-4">
+<label class="form-label fw-semibold">MRP</label>
+<input type="text" name="mrp"
+       class="form-control"
+       value="{{ product.mrp }}">
+</div>
+
+<div class="col-md-4">
+<label class="form-label fw-semibold">Warranty (months)</label>
+<input type="number" name="warranty_months"
+       class="form-control"
+       value="{{ product.warranty_months }}">
+</div>
+
+<div class="col-12">
+<label class="form-label fw-semibold">Description</label>
+<textarea name="description" class="form-control" rows="3">
+{{ product.description }}
+</textarea>
+</div>
+
+<div class="col-12 d-flex justify-content-end gap-2">
+<button type="button" class="btn btn-secondary" id="cancelEdit">
+    Cancel
+</button>
+<button class="btn btn-primary">
+    Save Changes
+</button>
+</div>
+
+</div>
+</form>
+
+<!-- VIEW MODE -->
+<div id="viewMode">
+<div class="row">
+<div class="col-md-8">
+
+<p><b>Product Name:</b> {{ product.name }}</p>
+<p><b>SKU:</b> {{ product.sku }}</p>
+<p><b>Category:</b> {{ product.category.name }}</p>
+<p><b>Company:</b> {{ product.company|default:"-" }}</p>
+<p><b>GST:</b> {{ product.effective_gst_percent }}%</p>
+<p><b>Unique Unit:</b>
+    {{ product.requires_unique_unit|yesno:"Yes,No" }}
+</p>
+<p><b>MRP:</b> ₹{{ product.mrp }}</p>
+<p><b>Warranty:</b> {{ product.warranty_months }} months</p>
+<p><b>Min Stock:</b> {{ product.min_stock }}</p>
+
+</div>
+</div>
+</div>
+
+</div>
+
+<script>
+document.getElementById("editBtn").onclick = function () {
+    document.getElementById("viewMode").style.display = "none";
+    document.getElementById("editForm").style.display = "block";
+};
+
+document.getElementById("cancelEdit").onclick = function () {
+    location.reload();
+};
+</script>
+
+{% endblock %}
