@@ -27,7 +27,8 @@ def redirect_user(user):
     Redirect user based on role/app access
     """
     if user.is_superuser:
-        return redirect('/admin/')  # or a master dashboard later
+        return redirect('/akgt/')  # Redirect to main dashboard
+
 
     if user.app_access == 'akgt':
         return redirect('/akgt/')

@@ -18,34 +18,54 @@ html, body {
   font-family: Helvetica, Arial, sans-serif;
 }
 
-/* ---------------- ROW (3 LABELS) ---------------- */
+/* ===== ROW ===== */
 .ribbon-page {
   width: 101.6mm;
-  height: 30mm;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  column-gap: 4mm;
-  box-sizing: border-box;
+  height: 20.32mm;
+  white-space: nowrap;
+  font-size: 0;              /* remove inline gaps */
   page-break-after: always;
-  align-items: stretch;
+  padding-top: 2mm;
 }
 
-/* ---------------- LABEL ---------------- */
+/* ===== LABEL ===== */
 .label {
-height: 100%;
-  display: grid;
-  grid-template-columns: 10mm 1fr;
-  column-gap: 3mm;
-  padding: 2.5mm;
+  display: inline-block;
+  vertical-align: top;
+  width: calc((101.6mm - 8mm) / 3);
+  height: 20.32mm;
+  margin-right: 4mm;
+  padding: 1.8mm 2.2mm;
   box-sizing: border-box;
   background: #fff;
-  align-items: center;          /* IMPORTANT */
+  font-size: 10pt;
 }
 
-/* ---------------- QR ---------------- */
+/* last label */
+.label:last-child {
+  margin-right: 0;
+}
+
+/* ===== COMPANY ===== */
+.company {
+  font-size: 6.5pt;
+  font-weight: 700;
+  text-align: center;
+  margin-bottom: 0.6mm;
+}
+
+/* ===== QR + PRICE ROW ===== */
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  margin-bottom: 0.6mm;
+}
+
+/* QR */
 .qr {
-  width: 10mm;
-  height: 10mm;
+  width: 7mm;
+  height: 7mm;
   flex-shrink: 0;
 }
 
@@ -55,45 +75,29 @@ height: 100%;
   display: block;
 }
 
-/* ---------------- TEXT ---------------- */
-.meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8mm;   /* slightly tighter */
+/* PRICE */
+.price {
+  font-size: 8pt;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-/* Product name */
+/* ===== PRODUCT NAME ===== */
 .product {
-  font-size: 7pt;
+  font-size: 6.8pt;
   font-weight: 600;
   line-height: 1.15;
   word-break: break-word;
+  white-space: normal;
 }
 
-/* SKU / ID */
-.uid {
-  font-size: 6pt;
-  line-height: 1.1;
-  word-break: break-word;
+/* safety */
+* {
+  position: static !important;
+  transform: none !important;
 }
 
-/* Price */
-.price {
-  font-size: 7pt;
-  font-weight: 700;
-  line-height: 1.1;
-  margin-top: 1mm;   /* push price down if space allows */
-}
 
-/* Defensive: no clipping */
-.label, .meta, .product, .uid, .price {
-  overflow: visible;
-}
-
-/* Empty label filler */
-.label-empty {
-  background: #fff;
-}
 </style>
 </head>
 
@@ -102,13 +106,21 @@ height: 100%;
   <div class="ribbon-page">
     {% for lbl in page %}
       <div class="label">
-        <div class="qr">
-          <img src="{{ lbl.qr_datauri }}" alt="QR">
+
+        <!-- COMPANY -->
+        <div class="company">AK Mobiles</div>
+
+        <!-- QR + PRICE -->
+        <div class="top-row">
+          <div class="price">₹ {{ lbl.price }}</div>
+          <div class="qr">
+            <img src="{{ lbl.qr_datauri }}" alt="QR">
+          </div>
         </div>
-        <div class="meta">
-          <div class="product">{{ lbl.product }}</div>
-          <div class="price">₹{{ lbl.price }}</div>
-        </div>
+
+        <!-- PRODUCT NAME (FULL WIDTH) -->
+        <div class="product">{{ lbl.product }}</div>
+
       </div>
     {% endfor %}
 

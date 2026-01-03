@@ -36,10 +36,12 @@ urlpatterns = [
 
     path("purchase/add/", views.purchase_add, name="purchase_add"),
     path("ajax/search-products/", views.ajax_search_products, name="ajax_search_products"),
+    path("ajax/check-invoice-number/", views.ajax_check_invoice_number, name="ajax_check_invoice_number"),
     path("ajax/add-vendor/", views.ajax_add_vendor, name="ajax_add_vendor"),
     path("ajax/add-product/", views.ajax_add_product, name="ajax_add_product"),
     path("purchase/list/", views.purchase_list, name="purchase_list"),
     path("purchase/<int:pk>/", views.purchase_view, name="purchase_view"),
+    path("purchase/<int:pk>/edit/", views.purchase_update, name="purchase_update"),
     path("purchase/<int:pk>/delete/", views.purchase_delete, name="purchase_delete"),
     path(
         'purchase/<int:pk>/print-stickers/',

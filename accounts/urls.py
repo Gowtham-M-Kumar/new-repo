@@ -5,5 +5,7 @@ app_name = 'accounts'
 
 urlpatterns = [
     path('', login_view, name='login'),
+    path('login/', login_view),  # Alias for compatibility with settings.LOGIN_URL
+
     path('logout/', logout_view, name='logout'),
 ]

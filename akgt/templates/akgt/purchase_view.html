@@ -2,30 +2,137 @@
 {% load static %}
 
 {% block title %}Purchase #{{ purchase.id }}{% endblock %}
-{% block breadcrumb %}<a href="{% url 'akgt:purchase_list' %}" class="text-muted text-decoration-none">Purchases</a> / #{{ purchase.id }}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'akgt:purchase_list' %}" class="text-muted text-decoration-none">Purchases</a> /
+#{{ purchase.id }}{% endblock %}
 
 {% block styles %}
 <style>
-.page-wrapper { max-width: 1200px; margin: 0 auto; padding-bottom: 40px; }
-.m-card { background:#fff; border-radius:16px; padding:20px; margin-bottom:18px; border:1px solid rgba(15,23,42,0.06); box-shadow:0 2px 6px rgba(15,23,42,0.06); }
-.m-card-header { font-size:16px; font-weight:600; color:#111827; margin-bottom:16px; display:flex; align-items:center; gap:8px; }
-.m-card-header span.icon { width:26px; height:26px; border-radius:999px; background:#eef2ff; color:#4f46e5; display:flex; align-items:center; justify-content:center; }
-.info-row { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f3f4f6; }
-.info-row:last-child { border-bottom:none; }
-.info-label { font-weight:600; color:#6b7280; font-size:13px; }
-.info-value { color:#111827; font-size:14px; }
-.table-sm th, .table-sm td { font-size:13px; padding:10px; vertical-align:middle; }
-.badge { font-size:11px; padding:4px 8px; font-weight:600; }
-.badge-paid { background:#d1fae5; color:#065f46; }
-.badge-unpaid { background:#fee2e2; color:#991b1b; }
-.badge-partial { background:#fef3c7; color:#92400e; }
-.badge-opening { background:#dbeafe; color:#1e40af; }
-.summary-box { background:#f9fafb; border-radius:8px; padding:16px; }
-.summary-row { display:flex; justify-content:space-between; padding:8px 0; }
-.summary-total { font-size:18px; font-weight:700; color:#111827; border-top:2px solid #e5e7eb; padding-top:12px; margin-top:8px; }
-.action-bar { display:flex; gap:10px; }
-.print-btn { background:#059669; color:white; }
-.print-btn:hover { background:#047857; color:white; }
+  .page-wrapper {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding-bottom: 40px;
+  }
+
+  .m-card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 18px;
+    border: 1px solid rgba(15, 23, 42, 0.06);
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  }
+
+  .m-card-header {
+    font-size: 16px;
+    font-weight: 600;
+    color: #111827;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .m-card-header span.icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    background: #eef2ff;
+    color: #4f46e5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .info-row:last-child {
+    border-bottom: none;
+  }
+
+  .info-label {
+    font-weight: 600;
+    color: #6b7280;
+    font-size: 13px;
+  }
+
+  .info-value {
+    color: #111827;
+    font-size: 14px;
+  }
+
+  .table-sm th,
+  .table-sm td {
+    font-size: 13px;
+    padding: 10px;
+    vertical-align: middle;
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 4px 8px;
+    font-weight: 600;
+  }
+
+  .badge-paid {
+    background: #d1fae5;
+    color: #065f46;
+  }
+
+  .badge-unpaid {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  .badge-partial {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  .badge-opening {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  .summary-box {
+    background: #f9fafb;
+    border-radius: 8px;
+    padding: 16px;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+  }
+
+  .summary-total {
+    font-size: 18px;
+    font-weight: 700;
+    color: #111827;
+    border-top: 2px solid #e5e7eb;
+    padding-top: 12px;
+    margin-top: 8px;
+  }
+
+  .action-bar {
+    display: flex;
+    gap: 10px;
+  }
+
+  .print-btn {
+    background: #059669;
+    color: white;
+  }
+
+  .print-btn:hover {
+    background: #047857;
+    color: white;
+  }
 </style>
 {% endblock %}
 
@@ -37,14 +144,15 @@
     <div>
       <h4 class="m-0">Purchase #{{ purchase.id }}</h4>
       <p class="text-muted mb-0" style="font-size:13px;">
-        Created on {{ purchase.created_at|date:"d M Y, h:i A" }} by {{ purchase.created_by.get_full_name|default:purchase.created_by.username }}
+        Created on {{ purchase.created_at|date:"d M Y, h:i A" }} by {{
+        purchase.created_by.get_full_name|default:purchase.created_by.username }}
       </p>
     </div>
     <div class="action-bar">
       <a href="{% url 'akgt:purchase_list' %}" class="btn btn-outline-secondary">
         <i class="bi bi-arrow-left"></i> Back
       </a>
-      <a href="" class="btn btn-warning text-white">
+      <a href="{% url 'akgt:purchase_update' purchase.id %}" class="btn btn-warning text-white">
         <i class="bi bi-pencil"></i> Edit
       </a>
       <button onclick="window.print()" class="btn print-btn">
@@ -54,25 +162,25 @@
   </div>
 
   {% if messages %}
-    {% for msg in messages %}
-      <div class="alert alert-{{ msg.tags }} alert-dismissible fade show">
-        {{ msg }}
-        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-      </div>
-    {% endfor %}
+  {% for msg in messages %}
+  <div class="alert alert-{{ msg.tags }} alert-dismissible fade show">
+    {{ msg }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endfor %}
   {% endif %}
 
   <div class="row">
     <!-- Left Column -->
     <div class="col-md-8">
-      
+
       <!-- Purchase Info -->
       <div class="m-card">
         <div class="m-card-header">
           <span class="icon"><i class="bi bi-info-circle"></i></span>
           Purchase Information
         </div>
-        
+
         <div class="info-row">
           <span class="info-label">Invoice Number:</span>
           <span class="info-value">{{ purchase.invoice_no|default:"—" }}</span>
@@ -85,12 +193,12 @@
           <span class="info-label">Vendor:</span>
           <span class="info-value">
             {% if purchase.vendor %}
-              {{ purchase.vendor.name }}
-              {% if purchase.vendor.company_name %}
-                <br><small class="text-muted">{{ purchase.vendor.company_name }}</small>
-              {% endif %}
+            {{ purchase.vendor.name }}
+            {% if purchase.vendor.company_name %}
+            <br><small class="text-muted">{{ purchase.vendor.company_name }}</small>
+            {% endif %}
             {% else %}
-              <span class="text-muted">No Vendor</span>
+            <span class="text-muted">No Vendor</span>
             {% endif %}
           </span>
         </div>
@@ -98,11 +206,11 @@
           <span class="info-label">GST Type:</span>
           <span class="info-value">
             {% if purchase.gst_type == 'CGST_SGST' %}
-              CGST + SGST
+            CGST + SGST
             {% elif purchase.gst_type == 'IGST' %}
-              IGST
+            IGST
             {% else %}
-              No GST
+            No GST
             {% endif %}
           </span>
         </div>
@@ -110,9 +218,9 @@
           <span class="info-label">Type:</span>
           <span class="info-value">
             {% if purchase.is_opening %}
-              <span class="badge badge-opening">Opening Stock</span>
+            <span class="badge badge-opening">Opening Stock</span>
             {% else %}
-              Regular Purchase
+            Regular Purchase
             {% endif %}
           </span>
         </div>
@@ -120,11 +228,11 @@
           <span class="info-label">Payment Status:</span>
           <span class="info-value">
             {% if purchase.payment_status == 'paid' %}
-              <span class="badge badge-paid">Paid</span>
+            <span class="badge badge-paid">Paid</span>
             {% elif purchase.payment_status == 'partial' %}
-              <span class="badge badge-partial">Partial</span>
+            <span class="badge badge-partial">Partial</span>
             {% else %}
-              <span class="badge badge-unpaid">Unpaid</span>
+            <span class="badge badge-unpaid">Unpaid</span>
             {% endif %}
           </span>
         </div>
@@ -136,7 +244,7 @@
           <span class="icon"><i class="bi bi-box-seam"></i></span>
           Items ({{ items.count }})
         </div>
-        
+
         <div class="table-responsive">
           <table class="table table-sm table-bordered">
             <thead class="table-light">
@@ -152,30 +260,30 @@
             </thead>
             <tbody>
               {% for item in items %}
-                <tr>
-                  <td class="text-center">{{ forloop.counter }}</td>
-                  <td>
-                    <strong>{{ item.product.name }}</strong>
-                    <br><small class="text-muted">{{ item.product.sku }}</small>
-                    {% if item.product.category %}
-                      <br><small class="text-muted">{{ item.product.category.name }}</small>
-                    {% endif %}
-                  </td>
-                  <td class="text-center">{{ item.quantity }}</td>
-                  <td class="text-end">₹{{ item.unit_cost|floatformat:2 }}</td>
-                  <td class="text-center">{{ item.gst_percent_used|floatformat:2 }}%</td>
-                  <td class="text-end">
-                    {% if purchase.gst_type == 'CGST_SGST' %}
-                      CGST: ₹{{ item.cgst_amount|floatformat:2 }}<br>
-                      SGST: ₹{{ item.sgst_amount|floatformat:2 }}
-                    {% elif purchase.gst_type == 'IGST' %}
-                      IGST: ₹{{ item.igst_amount|floatformat:2 }}
-                    {% else %}
-                      —
-                    {% endif %}
-                  </td>
-                  <td class="text-end"><strong>₹{{ item.line_total|floatformat:2 }}</strong></td>
-                </tr>
+              <tr>
+                <td class="text-center">{{ forloop.counter }}</td>
+                <td>
+                  <strong>{{ item.product.name }}</strong>
+                  <br><small class="text-muted">{{ item.product.sku }}</small>
+                  {% if item.product.category %}
+                  <br><small class="text-muted">{{ item.product.category.name }}</small>
+                  {% endif %}
+                </td>
+                <td class="text-center">{{ item.quantity }}</td>
+                <td class="text-end">₹{{ item.unit_cost|floatformat:2 }}</td>
+                <td class="text-center">{{ item.gst_percent_used|floatformat:2 }}%</td>
+                <td class="text-end">
+                  {% if purchase.gst_type == 'CGST_SGST' %}
+                  CGST: ₹{{ item.cgst_amount|floatformat:2 }}<br>
+                  SGST: ₹{{ item.sgst_amount|floatformat:2 }}
+                  {% elif purchase.gst_type == 'IGST' %}
+                  IGST: ₹{{ item.igst_amount|floatformat:2 }}
+                  {% else %}
+                  —
+                  {% endif %}
+                </td>
+                <td class="text-end"><strong>₹{{ item.line_total|floatformat:2 }}</strong></td>
+              </tr>
               {% endfor %}
             </tbody>
           </table>
@@ -184,96 +292,96 @@
 
       <!-- Payments -->
       {% if not purchase.is_opening %}
-        <div class="m-card">
-          <div class="m-card-header">
-            <span class="icon"><i class="bi bi-cash-stack"></i></span>
-            Payments ({{ payments.count }})
-          </div>
-          
-          {% if payments %}
-            <div class="table-responsive">
-              <table class="table table-sm table-bordered">
-                <thead class="table-light">
-                  <tr>
-                    <th style="width:20%;">Date</th>
-                    <th style="width:20%;">Method</th>
-                    <th style="width:30%;" class="text-end">Amount</th>
-                    <th style="width:30%;">Reference</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for payment in payments %}
-                    <tr>
-                      <td>{{ payment.date|date:"d M Y" }}</td>
-                      <td>
-                        {% if payment.method == 'cash' %}
-                          <i class="bi bi-cash"></i> Cash
-                        {% elif payment.method == 'bank' %}
-                          <i class="bi bi-bank"></i> Bank
-                        {% elif payment.method == 'upi' %}
-                          <i class="bi bi-phone"></i> UPI
-                        {% else %}
-                          Other
-                        {% endif %}
-                      </td>
-                      <td class="text-end"><strong>₹{{ payment.amount|floatformat:2 }}</strong></td>
-                      <td>{{ payment.reference|default:"—" }}</td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          {% else %}
-            <p class="text-muted text-center py-3">No payments recorded yet.</p>
-          {% endif %}
+      <div class="m-card">
+        <div class="m-card-header">
+          <span class="icon"><i class="bi bi-cash-stack"></i></span>
+          Payments ({{ payments.count }})
         </div>
+
+        {% if payments %}
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered">
+            <thead class="table-light">
+              <tr>
+                <th style="width:20%;">Date</th>
+                <th style="width:20%;">Method</th>
+                <th style="width:30%;" class="text-end">Amount</th>
+                <th style="width:30%;">Reference</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for payment in payments %}
+              <tr>
+                <td>{{ payment.date|date:"d M Y" }}</td>
+                <td>
+                  {% if payment.method == 'cash' %}
+                  <i class="bi bi-cash"></i> Cash
+                  {% elif payment.method == 'bank' %}
+                  <i class="bi bi-bank"></i> Bank
+                  {% elif payment.method == 'upi' %}
+                  <i class="bi bi-phone"></i> UPI
+                  {% else %}
+                  Other
+                  {% endif %}
+                </td>
+                <td class="text-end"><strong>₹{{ payment.amount|floatformat:2 }}</strong></td>
+                <td>{{ payment.reference|default:"—" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center py-3">No payments recorded yet.</p>
+        {% endif %}
+      </div>
       {% endif %}
 
     </div>
 
     <!-- Right Column -->
     <div class="col-md-4">
-      
+
       <!-- Summary -->
       <div class="m-card">
         <div class="m-card-header">
           <span class="icon"><i class="bi bi-calculator"></i></span>
           Summary
         </div>
-        
+
         <div class="summary-box">
           <div class="summary-row">
             <span>Subtotal:</span>
             <strong>₹{{ purchase.subtotal|floatformat:2 }}</strong>
           </div>
-          
+
           {% if purchase.gst_type == 'CGST_SGST' %}
-            {% with total_cgst=0 total_sgst=0 %}
-              {% for item in items %}
-                {% with total_cgst=total_cgst|add:item.cgst_amount total_sgst=total_sgst|add:item.sgst_amount %}
-                {% endwith %}
-              {% endfor %}
-              <div class="summary-row">
-                <span>CGST:</span>
-                <strong>₹{{ total_cgst|floatformat:2 }}</strong>
-              </div>
-              <div class="summary-row">
-                <span>SGST:</span>
-                <strong>₹{{ total_sgst|floatformat:2 }}</strong>
-              </div>
-            {% endwith %}
+          {% with total_cgst=0 total_sgst=0 %}
+          {% for item in items %}
+          {% with total_cgst=total_cgst|add:item.cgst_amount total_sgst=total_sgst|add:item.sgst_amount %}
+          {% endwith %}
+          {% endfor %}
+          <div class="summary-row">
+            <span>CGST:</span>
+            <strong>₹{{ total_cgst|floatformat:2 }}</strong>
+          </div>
+          <div class="summary-row">
+            <span>SGST:</span>
+            <strong>₹{{ total_sgst|floatformat:2 }}</strong>
+          </div>
+          {% endwith %}
           {% elif purchase.gst_type == 'IGST' %}
-            <div class="summary-row">
-              <span>IGST:</span>
-              <strong>₹{{ purchase.tax_total|floatformat:2 }}</strong>
-            </div>
+          <div class="summary-row">
+            <span>IGST:</span>
+            <strong>₹{{ purchase.tax_total|floatformat:2 }}</strong>
+          </div>
           {% endif %}
-          
+
           <div class="summary-row">
             <span>Tax Total:</span>
             <strong>₹{{ purchase.tax_total|floatformat:2 }}</strong>
           </div>
-          
+
           <div class="summary-row summary-total">
             <span>Grand Total:</span>
             <strong>₹{{ purchase.grand_total|floatformat:2 }}</strong>
@@ -283,27 +391,27 @@
 
       <!-- Payment Summary (for non-opening) -->
       {% if not purchase.is_opening %}
-        <div class="m-card">
-          <div class="m-card-header">
-            <span class="icon"><i class="bi bi-wallet2"></i></span>
-            Payment Summary
+      <div class="m-card">
+        <div class="m-card-header">
+          <span class="icon"><i class="bi bi-wallet2"></i></span>
+          Payment Summary
+        </div>
+
+        <div class="summary-box">
+          <div class="summary-row">
+            <span>Total Amount:</span>
+            <strong>₹{{ purchase.grand_total|floatformat:2 }}</strong>
           </div>
-          
-          <div class="summary-box">
-            <div class="summary-row">
-              <span>Total Amount:</span>
-              <strong>₹{{ purchase.grand_total|floatformat:2 }}</strong>
-            </div>
-            <div class="summary-row">
-              <span>Paid Amount:</span>
-              <strong class="text-success">₹{{ purchase.paid_amount|floatformat:2 }}</strong>
-            </div>
-            <div class="summary-row summary-total">
-              <span>Balance:</span>
-              <strong class="text-danger">₹{{ purchase.balance|floatformat:2 }}</strong>
-            </div>
+          <div class="summary-row">
+            <span>Paid Amount:</span>
+            <strong class="text-success">₹{{ purchase.paid_amount|floatformat:2 }}</strong>
+          </div>
+          <div class="summary-row summary-total">
+            <span>Balance:</span>
+            <strong class="text-danger">₹{{ purchase.balance|floatformat:2 }}</strong>
           </div>
         </div>
+      </div>
       {% endif %}
 
       <!-- Actions -->
@@ -312,9 +420,9 @@
           <span class="icon"><i class="bi bi-lightning"></i></span>
           Quick Actions
         </div>
-        
+
         <div class="d-grid gap-2">
-          <a href="" class="btn btn-outline-primary btn-sm">
+          <a href="{% url 'akgt:purchase_update' purchase.id %}" class="btn btn-outline-primary btn-sm">
             <i class="bi bi-pencil"></i> Edit Purchase
           </a>
           <button onclick="window.print()" class="btn btn-outline-success btn-sm">
@@ -358,9 +466,9 @@
 
 {% block script %}
 <script>
-function confirmDelete(purchaseId) {
-  const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
-  modal.show();
-}
+  function confirmDelete(purchaseId) {
+    const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+    modal.show();
+  }
 </script>
 {% endblock %}

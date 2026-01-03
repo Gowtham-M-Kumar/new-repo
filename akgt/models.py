@@ -189,7 +189,7 @@ class Purchase(models.Model):
     ]
 
     vendor = models.ForeignKey(Vendor, on_delete=models.SET_NULL, null=True, blank=True, related_name="purchases")
-    invoice_no = models.CharField(max_length=100, blank=True)
+    invoice_no = models.CharField(max_length=100, blank=True, unique=True, null=True)
     invoice_date = models.DateField(default=timezone.now)
     gst_type = models.CharField(max_length=20, choices=GST_CHOICES, default="CGST_SGST")
     is_opening = models.BooleanField(default=False)

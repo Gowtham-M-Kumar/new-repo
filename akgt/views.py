@@ -445,7 +445,15 @@ from django.shortcuts import render, get_object_or_404
 from django.http import FileResponse, Http404
 from django.contrib.auth.decorators import login_required
 from django.urls import reverse
-from weasyprint import HTML, CSS
+try:
+    from weasyprint import HTML, CSS
+except ImportError:
+    HTML = None
+    CSS = None
+except OSError:
+    HTML = None
+    CSS = None
+
 import qrcode
 from PIL import Image
 
@@ -580,6 +588,10 @@ def purchase_labels_pdf(request, pk):
         'offset_x_mm': offset_x_mm,
         'offset_y_mm': offset_y_mm,
     }).content.decode('utf-8')
+
+    if not HTML or not CSS:
+        messages.error(request, "WeasyPrint is not properly installed on this system. Cannot generate PDF.")
+        return redirect('akgt:purchase_print_stickers', pk=purchase.id)
 
     # ensure page size = ribbon band and zero margins
     css = CSS(string=f"@page {{ size: 101.6mm 20.32mm; margin: 0mm; }}")
@@ -764,8 +776,8 @@ def purchase_add(request):
                     # Redirect to print stickers page
                     return redirect('akgt:purchase_print_stickers', pk=purchase.id)
                 elif action == 'save_download':
-                    # Redirect to download/PDF generation (implement separately)
-                    return redirect('akgt:purchase_download_pdf', pk=purchase.id)
+                    # Redirect to PDF download
+                    return redirect('akgt:purchase_labels_pdf', pk=purchase.id)
                 else:
                     # Default: redirect to list
                     return redirect('akgt:purchase_list')
@@ -826,6 +838,33 @@ def ajax_search_products(request):
         })
 
     return JsonResponse({"status": "success", "results": results})
+
+
+# -------------------------
+# AJAX: CHECK INVOICE NUMBER
+# -------------------------
+@login_required
+def ajax_check_invoice_number(request):
+    """
+    Check if an invoice number already exists.
+    Returns JSON: {"exists": true/false}
+    Optional GET param: exclude_id (to exclude current purchase from check)
+    """
+    invoice_no = request.GET.get("invoice_no", "").strip()
+    exclude_id = request.GET.get("exclude_id", "").strip()
+    
+    if not invoice_no:
+        return JsonResponse({"exists": False})
+    
+    # Check if invoice number exists (excluding empty/null values)
+    qs = Purchase.objects.filter(invoice_no=invoice_no).exclude(invoice_no__isnull=True).exclude(invoice_no="")
+    
+    if exclude_id and exclude_id.isdigit():
+        qs = qs.exclude(id=int(exclude_id))
+        
+    exists = qs.exists()
+    
+    return JsonResponse({"exists": exists})
 
 
 # -------------------------
@@ -1022,6 +1061,255 @@ def purchase_view(request, pk):
         'payments': payments,
     }
     return render(request, 'akgt/purchase_view.html', context)
+
+
+# -------------------------
+# PURCHASE UPDATE
+# -------------------------
+@login_required
+def purchase_update(request, pk):
+    """
+    Edit an existing purchase.
+    GET: Load purchase data and render edit form
+    POST: Update purchase with new data
+    """
+    purchase = get_object_or_404(
+        Purchase.objects.select_related('vendor', 'created_by'),
+        pk=pk
+    )
+    
+    if request.method == "POST":
+        # Preserve raw POST for re-render if needed
+        form_data = request.POST.copy()
+
+        # Basic validation helpers
+        def bad(msg):
+            messages.error(request, msg)
+            context = {
+                "purchase": purchase,
+                "vendors": Vendor.objects.filter(is_active=True),
+                "products": Product.objects.filter(is_active=True),
+                "categories": Category.objects.filter(is_active=True),
+                "companies": Company.objects.filter(is_active=True),
+                "form_data": form_data,
+                "items_data": "[]",
+                "payments_data": "[]",
+            }
+            return render(request, "akgt/purchase_edit.html", context)
+
+        try:
+            # Input extraction
+            is_opening = request.POST.get("is_opening") in ("1", "on", "true", "True")
+            gst_type = request.POST.get("gst_type", "CGST_SGST")
+            vendor_id = request.POST.get("vendor") or None
+            vendor = Vendor.objects.filter(id=vendor_id).first() if vendor_id else None
+            invoice_no = request.POST.get("invoice_no", "").strip()
+            invoice_date_raw = request.POST.get("date")
+            try:
+                invoice_date = invoice_date_raw or timezone.now().date()
+            except Exception:
+                invoice_date = timezone.now().date()
+
+            # Items arrays
+            product_ids = request.POST.getlist("item_product[]")
+            qtys = request.POST.getlist("item_qty[]")
+            costs = request.POST.getlist("item_cost[]")
+            row_indices = request.POST.getlist("row_indices[]")
+
+            # validate arrays
+            if not product_ids:
+                return bad("Add at least one item.")
+
+            if not (len(product_ids) == len(qtys) == len(costs)):
+                return bad("Malformed items data. Please try again.")
+
+            # Check invoice no uniqueness (exclude current)
+            if invoice_no:
+                 if Purchase.objects.filter(invoice_no=invoice_no).exclude(pk=purchase.pk).exists():
+                     return bad(f"Invoice number '{invoice_no}' already exists.")
+
+            # Begin transaction
+            with transaction.atomic():
+                # Delete existing items and inventory units
+                for item in purchase.items.all():
+                    InventoryUnit.objects.filter(purchase_item=item).delete()
+                purchase.items.all().delete()
+                
+                # Delete existing payments
+                PurchasePayment.objects.filter(purchase=purchase).delete()
+
+                # Update purchase record
+                purchase.vendor = vendor
+                purchase.invoice_no = invoice_no
+                purchase.invoice_date = invoice_date
+                purchase.gst_type = gst_type
+                purchase.is_opening = is_opening
+
+                subtotal = Decimal("0.00")
+                tax_total = Decimal("0.00")
+
+                # iterate items
+                for i, pid in enumerate(product_ids):
+                    # Determine correct row index suffix for IMEIs
+                    idx = row_indices[i] if row_indices and i < len(row_indices) else i
+                    try:
+                        product = Product.objects.get(id=pid)
+                    except Product.DoesNotExist:
+                        raise ValueError(f"Product (id={pid}) not found for row {i+1}")
+
+                    # parse qty & cost
+                    try:
+                        qty = int(qtys[i] or 0)
+                    except ValueError:
+                        raise ValueError(f"Invalid qty for item {i+1}")
+                    try:
+                        unit_cost = Decimal(costs[i] or "0.00")
+                    except Exception:
+                        raise ValueError(f"Invalid cost for item {i+1}")
+
+                    if qty <= 0:
+                        raise ValueError(f"Quantity must be > 0 for item {i+1}")
+
+                    line_total = (unit_cost * qty).quantize(Decimal("0.01"))
+                    subtotal += line_total
+
+                    gst_percent = (product.get_effective_gst_percent() or Decimal("0.00"))
+                    cgst_amount, sgst_amount, igst_amount = calculate_gst(line_total, gst_percent, gst_type)
+                    tax_total += (cgst_amount + sgst_amount + igst_amount)
+
+                    # create purchase item
+                    item = PurchaseItem.objects.create(
+                        purchase=purchase,
+                        product=product,
+                        quantity=qty,
+                        unit_cost=unit_cost,
+                        line_total=line_total,
+                        gst_percent_used=gst_percent,
+                        cgst_amount=cgst_amount,
+                        sgst_amount=sgst_amount,
+                        igst_amount=igst_amount,
+                    )
+
+                    # INVENTORY: create InventoryUnit(s)
+                    if product.requires_unique_unit:
+                        imeis = request.POST.getlist(f"item_imeis_{idx}[]")
+                        # If IMEIs provided, ensure count matches qty (strict)
+                        if imeis and len([x for x in imeis if x.strip()]) < qty:
+                            raise ValueError(f"Not enough IMEIs provided for item {i+1}. Expected {qty}.")
+                        for j in range(qty):
+                            unique_id = None
+                            if imeis and j < len(imeis):
+                                unique_id = imeis[j].strip() or None
+                            InventoryUnit.objects.create(
+                                product=product,
+                                purchase_item=item,
+                                unique_identifier=unique_id,
+                                cost_price=unit_cost,
+                                status="IN_STOCK",
+                            )
+                    else:
+                        # For non-serialized: create qty number of InventoryUnit rows
+                        for _ in range(qty):
+                            InventoryUnit.objects.create(
+                                product=product,
+                                purchase_item=item,
+                                cost_price=unit_cost,
+                                status="IN_STOCK",
+                            )
+
+                # finalize purchase totals
+                purchase.subtotal = subtotal.quantize(Decimal("0.01"))
+                purchase.tax_total = tax_total.quantize(Decimal("0.01"))
+                purchase.grand_total = (purchase.subtotal + purchase.tax_total).quantize(Decimal("0.01"))
+                purchase.save()
+
+                # PAYMENTS (only for non-opening)
+                if not is_opening:
+                    p_dates = request.POST.getlist("payment_date[]")
+                    p_methods = request.POST.getlist("payment_method[]")
+                    p_amounts = request.POST.getlist("payment_amount[]")
+                    p_notes = request.POST.getlist("payment_note[]")
+
+                    # iterate parallel lists (safely)
+                    for d, m, a, n in zip_longest(p_dates, p_methods, p_amounts, p_notes, fillvalue=""):
+                        try:
+                            amt = Decimal(a or "0")
+                        except Exception:
+                            amt = Decimal("0")
+                        if amt > 0:
+                            pd = d or timezone.now().date()
+                            PurchasePayment.objects.create(
+                                purchase=purchase,
+                                date=pd,
+                                method=m or "cash",
+                                amount=amt,
+                                reference=n or "",
+                            )
+
+                # success
+                messages.success(request, "Purchase updated successfully.")
+                return redirect('akgt:purchase_view', pk=purchase.id)
+
+        except Exception as exc:
+            # preserve data and show friendly message
+            messages.error(request, f"Error updating purchase: {str(exc)}")
+            context = {
+                "purchase": purchase,
+                "vendors": Vendor.objects.filter(is_active=True),
+                "products": Product.objects.filter(is_active=True),
+                "categories": Category.objects.filter(is_active=True),
+                "companies": Company.objects.filter(is_active=True),
+                "form_data": form_data,
+            }
+            return render(request, "akgt/purchase_edit.html", context)
+
+    # GET - Load existing purchase data
+    items = PurchaseItem.objects.filter(purchase=purchase).select_related('product')
+    payments = PurchasePayment.objects.filter(purchase=purchase).order_by('date')
+    
+    # Prepare items data for template
+    items_data = []
+    for item in items:
+        # Get IMEIs for this item
+        imeis = []
+        units = InventoryUnit.objects.filter(purchase_item=item)
+        for unit in units:
+            if unit.unique_identifier:
+                imeis.append(unit.unique_identifier)
+        
+        items_data.append({
+            'product_id': item.product.id,
+            'product_name': item.product.name,
+            'product_sku': item.product.sku,
+            'display': f"{item.product.name} ({item.product.sku})",
+            'quantity': item.quantity,
+            'unit_cost': str(item.unit_cost),
+            'gst_percent': str(item.gst_percent_used),
+            'requires_unique_unit': item.product.requires_unique_unit,
+            'imeis': imeis,
+            'stock_qty': InventoryUnit.objects.filter(product=item.product, status="IN_STOCK").count(),
+        })
+    
+    # Prepare payments data for template
+    payments_data = []
+    for payment in payments:
+        payments_data.append({
+            'date': payment.date.strftime('%Y-%m-%d') if payment.date else '',
+            'method': payment.method,
+            'amount': str(payment.amount),
+            'reference': payment.reference,
+        })
+    
+    context = {
+        "purchase": purchase,
+        "vendors": Vendor.objects.filter(is_active=True),
+        "products": Product.objects.filter(is_active=True),
+        "categories": Category.objects.filter(is_active=True),
+        "companies": Company.objects.filter(is_active=True),
+        "items_data": json.dumps(items_data),
+        "payments_data": json.dumps(payments_data),
+    }
+    return render(request, "akgt/purchase_edit.html", context)
 
 
 # -------------------------
